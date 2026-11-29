@@ -1,9 +1,6 @@
 [submodule "external/ftxui"]
 	path = external/ftxui
 	url = https://github.com/ArthurSonzogni/FTXUI
-[submodule "external/curlpp"]
-	path = external/curlpp
-	url = https://github.com/jpbarrette/curlpp.git
 [submodule "external/libgpod"]
 	path = external/libgpod
 	url = https://github.com/fadingred/libgpod.git
@@ -16,3 +13,6 @@
 [submodule "external/semver"]
 	path = external/semver
 	url = https://github.com/Neargye/semver.git
+[submodule "external/cpp-httplib"]
+	path = external/cpp-httplib
+	url = https://github.com/yhirose/cpp-httplib.git
