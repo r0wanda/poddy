@@ -8,6 +8,7 @@
 #include <iostream>
 #include <filesystem>
 #include <mntent.h>
+namespace fs = std::filesystem;
 
 void eject(std::string path) {
 	fs::path inp(path);

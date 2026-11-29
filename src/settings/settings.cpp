@@ -29,7 +29,7 @@ void PodSettings::writeConfig() {
 }
 void PodSettings::loadConfig() {
 	std::ifstream strm(settingsPath);
-	config = nlohamnn::json::parse("{}");
+	config = nlohmann::json::parse("{}");
 	strm >> config;
 	strm.close();
 }
@@ -45,6 +45,8 @@ PodManifestT::PodManifestT(const nlohmann::json &manif) {
 	url = manif.at("url");
 	std::string ver = manif.at("version");
 	version = semver::from_string(ver);
+	std::string minVer = manif.at("minVersion");
+	poddyVersion = semver::from_string(minVer);
 	zip = manif.at("zip");
 	website = manif.at("website");
 	name = manif.at("name");

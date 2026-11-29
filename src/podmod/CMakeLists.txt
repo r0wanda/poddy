@@ -15,5 +15,6 @@ target_sources(PodMod
 )
 gen_json(PodMod modmanagerSchema)
 
+find_package(ZLIB)
 #target_include_directories(PodMod PRIVATE ftxui::screen ftxui::dom ftxui::component)
-target_link_libraries(PodMod PUBLIC PodUtil GpodXX PoddyTui PoddyMain PRIVATE ftxui::screen ftxui::dom ftxui::component miniz)
+target_link_libraries(PodMod PUBLIC PodUtil GpodXX PoddyTui PoddyMain PRIVATE ftxui::screen ftxui::dom ftxui::component ZLIB::ZLIB)

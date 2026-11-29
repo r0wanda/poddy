@@ -5,6 +5,8 @@
 #include <vector>
 #include <glib.h>
 #include <filesystem>
+#include <gdk-pixbuf/gdk-pixbuf.h>
+#include <ftxui/dom/elements.hpp>
 
 namespace PodUtil {
 	bool startConfig();
@@ -21,6 +23,8 @@ namespace PodUtil {
 			return std::dynamic_pointer_cast<T>(this->shared_from_this());
 		}
 		virtual ~GetPtr() = default;
+	protected:
+		GetPtr() = default;
 	};
 	class ErrorQueue;
 	struct ErrQ {

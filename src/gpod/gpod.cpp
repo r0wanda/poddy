@@ -73,7 +73,8 @@ GpodTrackPlayData::GpodTrackPlayData(Itdb_Track *tr):
 	_gts(playcount), recentPlaycount(tr->recent_playcount), ts(tr->time_played) {}
 #undef _gts
 
-GpodTrack::GpodTrack(Itdb_Track *tr, GpodPtr gp): GpodBase::GpodBase(GpodBase::Type::Track, tr->title, gp), playData(tr), trackData(tr) {
+GpodTrack::GpodTrack(Itdb_Track *tr, GpodPtr gp): GpodBase::GpodBase(GpodBase::Type::Track, tr->title, gp),
+	playData(tr), trackData(tr), artwork(GpodArtwork::findMake(gp, tr->artwork)) {
 	sort.insert({"Artist", { "", true }});
 	sort.insert({"Album", { "", true, static_cast<int>(trackData.trackN) }});
 	sort.insert({"Release Date", { std::to_string(tr->year), false }});
@@ -103,7 +104,8 @@ std::string GpodTrack::display() const {
 	return artist->name + " - " + name;
 }
 
-GpodAlbum::GpodAlbum(const std::string &n, const std::string &sortNm, int year, GpodArtistPtr arst, GpodPtr gp): GpodBase::GpodBase(GpodBase::Type::Album, n, sortNm, gp), artist(arst) {
+GpodAlbum::GpodAlbum(const std::string &n, const std::string &sortNm, int year, Itdb_Artwork *art, GpodArtistPtr arst, GpodPtr gp):
+	GpodBase::GpodBase(GpodBase::Type::Album, n, sortNm, gp), artist(arst), artwork(GpodArtwork::findMake(gp, art)) {
 	artist->addAlbum(getPtr<GpodAlbum>());
 	sort.insert({"Artist", { artist->sortName, true }});
 	sort.insert({"Release Date", { std::to_string(year), false }});
@@ -167,9 +169,23 @@ void GpodArtist::finalize() {
 	albums->finalize();
 }
 
+GpodArtwork::GpodArtwork(Itdb_Artwork *art, std::shared_ptr<Gpod> pod): art(art), gpod(pod) {
+	if (art == nullptr) {
+		// TODO make default thumbnail
+	}
+	gpod->photoDB.insert({art, getPtr()});
+}
+static std::shared_ptr<GpodArtwork> findMake(GpodPtr gpod, Itdb_Artwork *art) {
+	try {
+		return gpod->photoDB.at(art);
+	} catch (std::out_of_range&) {
+		return std::make_shared<GpodArtwork>(art, gpod);
+	}
+}
+
 
 // gpod sort container
-GpodSortContainer::GpodSortContainer(GpodPtr gp): finalized(false), gpod(gp),
+GpodSortContainer::GpodSortContainer(GpodPtr gp): ascending(true), finalized(false), gpod(gp),
 	errq(std::make_shared<PodUtil::ErrorQueue>("sort menu", gpod->errq)) {}
 GpodSortContainer::GpodSortContainer(std::vector<GpodBasePtr> vec, GpodPtr gp): items(vec), finalized(true), gpod(gp),
 	errq(std::make_shared<PodUtil::ErrorQueue>("sort menu", gpod->errq)) {

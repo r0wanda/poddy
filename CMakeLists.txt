@@ -25,7 +25,7 @@ target_sources(poddy
 
 include(tools/json2hpp.cmake)
 add_subdirectory(external/ftxui)
-add_subdirectory(external/curlpp)
+add_subdirectory(external/cpp-httplib)
 add_subdirectory(external/nlohmann)
 add_subdirectory(external/json-schema-validator)
 add_subdirectory(external/semver)
@@ -37,4 +37,7 @@ add_subdirectory(src/gpod)
 add_subdirectory(src/finddev)
 add_subdirectory(src/poddy)
 
+if (CMAKE_BUILD_TYPE STREQUAL "DEBUG")
+set_property(TARGET poddy PROPERTY CXX_CPPCHECK cppcheck CXX_INCLUDE_WHAT_YOU_USE include-what-you-use)
+endif()
 target_link_libraries(poddy PRIVATE PodUtil PodMod PoddyMain)

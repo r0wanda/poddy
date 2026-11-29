@@ -4,14 +4,15 @@
 #include <fstream>
 #include <concepts>
 #include <filesystem>
+#include <type_traits>
 #include <nlohmann/json.hpp>
 #include <nlohmann/json-schema.hpp>
 #include <podmod.hpp>
 #include <semver.hpp>
 #include <ftxui/component/component.hpp>
 
-template <struct T>
-concept JsonStruct = std::is_constructable_v<T, const nlohmann::json>
+template <class T>
+concept JsonStruct = std::is_constructible_v<T, const nlohmann::json>;
 
 /**
  * @brief PodSettings WITHOUT window
@@ -53,6 +54,7 @@ struct PodManifestT {
 	PodManifestT(const nlohmann::json &manif);
 	std::string url;
 	semver::version<uint32_t, uint32_t, uint32_t> version;
+	semver::version<uint32_t, uint32_t, uint32_t> poddyVersion;
 	std::string zip;
 	std::string website;
 	std::string name;
