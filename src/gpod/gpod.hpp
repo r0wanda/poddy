@@ -5,6 +5,7 @@
 #include <vector>
 #include <memory>
 #include <ranges>
+#include <cstdint>
 #include <optional>
 #include <algorithm>
 #include <functional>
@@ -13,6 +14,7 @@
 #include <gpod/itdb.h>
 #include <taglib/tag.h>
 #include <taglib/fileref.h>
+#include <gdk-pixbuf/gdk-pixbuf.h>
 #include <util.hpp>
 
 // typedefs
@@ -40,7 +42,7 @@ struct GpodSortItem {
 	std::string sortName;
 	bool ascend = true;
 	int trackN = -1;
-	bool compare(const GpodSortItem &it);
+	bool operator<(const GpodSortItem &it);
 };
 struct GpodBaseInfo {
 	
@@ -111,15 +113,49 @@ private:
 	GpodPtr gpod;
 };
 
+struct ImgViewCache {
+	ImageView::ImgMode mode;
+	int w;
+	int h;
+	bool operator==(const ImgViewCache &ivc);
+};
+class ImageView: public ftxui::Node {
+public:
+	enum ImgMode {
+		ASCII,
+		BLOCK,
+		HBLOCK,
+		SIXEL,
+		KITTY,
+		ITERM
+	};
+    explicit ImageView(GdkPixbuf *_pxb);
+	explicit ImageView(const GdkPixbuf *_pxb);
+	void setMode(ImgMode m);
+
+    void Render(ftxui::Screen& screen) override;
+	~ImageView();
+private:
+	ImgViewCache cache;
+	ftxui::Cell *lastImg;
+	ImgMode mode;
+	std::function<ftxui::Cell(int x, int y)> ImageView::ascii(const GdkPixbuf *npxb);
+	std::function<ftxui::Cell(int x, int y)> ImageView::block(const GdkPixbuf *npxb);
+	std::function<ftxui::Cell(int x, int y)> ImageView::hblock(const GdkPixbuf *npxb);
+	GdkPixbuf *pxb;
+	static const GdkPixbuf *placeholder;
+};
+
 class GpodArtwork : public PodUtil::GetPtr<GpodArtwork> {
 public:
 	GpodArtwork(Itdb_Artwork *art, GpodPtr pod);
-	void write(GpodTrackPtr tr);
+	//void write(GpodTrackPtr tr);
+	std::shared_ptr<ImageView> makeImageView();
 	
 	explicit inline operator Itdb_Artwork*() {
 		return art;
 	}
-	explicit inline operator const GdkPixbuf*() const {
+	explicit inline operator GdkPixbuf*() const {
 		return GDK_PIXBUF(itdb_thumb_to_pixbuf_at_size(static_cast<Itdb_Device*>(*gpod), art->thumbnail, 0, 0)); // 0, 0 = dont scale
 	}
 	/**
@@ -137,134 +173,6 @@ private:
 	
 };
 typedef std::pair<uint8_t, uint8_t> _ImageSz;
-
-class ImageView: public ftxui::Node {
-public:
-	enum ImgMode {
-		ASCII,
-		BLOCK,
-		HBLOCK,
-		SIXEL,
-		KITTY,
-		ITERM
-	};
-    explicit ImageView(const GdkPixbuf *pxb) : pxb(pxb) {
-		if (gdk_pixbuf_get_colorspace(pxb) != GDK_COLORSPACE_RGB) pxb = placeholder;
-
-    }
-	explicit ImageView(const GdkPixbuf *pxb) : pxb(pxb) {
-		if (gdk_pixbuf_get_colorspace(pxb) != GDK_COLORSPACE_RGB) pxb = placeholder;
-
-    }
-
-	static std::string pxbuf2str(const GdkPixbuf *pxb, uint8_t w, uint8_t h) {
-
-	}
-
-    void Render(ftxui::Screen& screen) override {
-
-        auto origin_image_width = (box_.x_max - box_.x_min + 1) * 4;
-        auto origin_image_height = (box_.y_max - box_.y_min + 1) * 8;
-
-        // NOTE: we deliberately don't use image_cache_.at(url_) here. This
-        // widget's own ComputeRequirement() (earlier in this same frame)
-        // guarantees url_ was in image_cache_ at that point -- but FTXUI
-        // computes requirements for the *entire* tree before rendering any
-        // of it, so if the number of distinct images on screen is close to
-        // or over image_cache_'s capacity, a later widget's
-        // ComputeRequirement() can evict this one's entry before we get
-        // here. at() would throw std::out_of_range in that case, which
-        // nothing catches on the way back up through FTXUI's render loop --
-        // an uncaught exception there is a guaranteed std::terminate() /
-        // SIGABRT, not a graceful failure. find() + a placeholder fallback
-        // means a too-small cache costs you a flickered-back-to-black
-        // thumbnail for a frame, not a crash. If you're seeing this happen
-        // often, raise the caches with setImageCacheMaxSize() below rather
-        // than relying on this fallback as the normal path.
-        auto cache_it = image_cache_.find(url_);
-        if (cache_it == image_cache_.end()) {
-            cache_it = image_cache_.emplace(
-                url_, ImageEntry{black_img, g_next_version.fetch_add(1, std::memory_order_relaxed)}).first;
-        }
-        auto& entry = cache_it->second;
-        const cimg_library::CImg<unsigned char>* original = &entry.img;
-        uint64_t version = entry.version;
-
-        FitSize container_size(origin_image_width, origin_image_height);
-        FitSize new_size = FitSize(original->_width, original->_height).fitted_within(container_size);
-        ResizeKey key{url_hash_, new_size.width, new_size.height, version};
-
-        auto it = resized_cache_.find(key);
-        if (it != resized_cache_.end()) {
-            original = &it->second;
-        } else {
-            auto img = original->get_resize(
-                new_size.width, new_size.height, -100, -100, 5
-            );
-
-            it = resized_cache_.emplace(key, std::move(img)).first;
-            original = &it->second;
-        }
-
-        auto get_pixel = [original](int row, int col) -> unsigned long {
-            return (((unsigned long) (*original)(row, col, 0, 0)) << 16)
-                | (((unsigned long) (*original)(row, col, 0, 1)) << 8)
-                | (((unsigned long) (*original)(row, col, 0, 2)));
-        };
-
-        auto screen_y = box_.y_min;
-
-        for (uint16_t y = 0; y <= original->height() - 8; y += 8) {
-            auto screen_x = box_.x_min;
-
-            for (uint16_t x = 0; x <= original->width() - 4; x += 4) {
-                if(screen_x > box_.x_max)
-                    break;
-
-                CharKey char_key{
-                    url_hash_,
-                    x,
-                    y,
-                    version,
-                    static_cast<uint16_t>(new_size.width),
-                    static_cast<uint16_t>(new_size.height)
-                };
-
-                const CharData* charData;
-
-                auto cache_it = char_cache_.find(char_key);
-                if (cache_it != char_cache_.end()) {
-                    charData = &cache_it->second;
-                } else {
-                    auto [new_it, _] = char_cache_.emplace(char_key, findCharData(get_pixel, x, y, kCharSelectionFlags));
-                    charData = &new_it->second;
-                }
-
-                std::stringstream output;
-
-                ftxui::Color bgColor(charData->bgColor[0], charData->bgColor[1], charData->bgColor[2]);
-                ftxui::Color fgColor(charData->fgColor[0], charData->fgColor[1], charData->fgColor[2]);
-
-                WriteUtf8Codepoint(output, charData->codePoint);
-
-                auto cell = ftxui::Cell();
-
-                cell.background_color = bgColor;
-                cell.foreground_color = fgColor;
-                cell.character = output.str();
-
-                screen.PixelAt(screen_x++, screen_y) = cell;
-            }
-            ++screen_y;
-        }
-    }
-
-	private:
-		ImgMode mode;
-		bool bw;
-    	const GdkPixbuf *pxb;
-		static const GdkPixbuf *placeholder;
-	};
 
 struct GpodTrackData {
 	GpodTrackData() = default;

@@ -10,10 +10,10 @@
 #include <taglib/fileref.h>
 #include "eject.hpp"
 
-bool GpodSortItem::compare(const GpodSortItem &it) {
+bool GpodSortItem::operator<(const GpodSortItem &it) {
 	int comp = sortName.compare(it.sortName);
-	if (comp != 0 || trackN < 0) return comp > 0;
-	return trackN > it.trackN;
+	if (comp != 0 || trackN < 0) return comp < 0;
+	return trackN < it.trackN;
 }
 
 constexpr std::string GpodBase::typeStr(Type tp) {
@@ -169,11 +169,135 @@ void GpodArtist::finalize() {
 	albums->finalize();
 }
 
+const GdkPixbuf *ImageView::placeholder = nullptr;
+explicit ImageView::ImageView(GdkPixbuf *_pxb): lastImg(nullptr), pxb(_pxb), cache({ASCII, 0, 0}), mode(ASCII) {
+	if (pxb == nullptr || gdk_pixbuf_get_colorspace(pxb) != GDK_COLORSPACE_RGB || gdk_pixbuf_get_bits_per_sample(pxb) != 8)
+		pxb = gdk_pixbuf_copy(placeholder);
+}
+explicit ImageView::ImageView(const GdkPixbuf *_pxb): lastImg(nullptr), pxb(gdk_pixbuf_copy(_pxb)), cache({ASCII, 0, 0}), mode(ASCII) {
+	if (pxb == nullptr || gdk_pixbuf_get_colorspace(pxb) != GDK_COLORSPACE_RGB || gdk_pixbuf_get_bits_per_sample(pxb) != 8)
+		pxb = gdk_pixbuf_copy(placeholder);
+}
+void ImageView::setMode(ImgMode m) {
+	mode = m;
+}
+
+std::function<ftxui::Cell(int x, int y)> ImageView::ascii(const GdkPixbuf *npxb) {
+	static constexpr uint8_t len = 10;
+	static constexpr char chars[len] = {' ', '.', ':', '!', '+', '*', 'e', '$', '@', '#'};
+	int rs = gdk_pixbuf_get_rowstride(npxb);
+	int nc = gdk_pixbuf_get_n_channels(npxb);
+	return [npxb, rs, nc](int x, int y) -> ftxui::Cell {
+		int offset = y * rs + x * nc;
+		const guchar *px = &gdk_pixbuf_get_pixels(npxb)[offset];
+		// get pixel luminance
+		uint8_t lum = 0.2126 * px[0] + 0.7152 * px[1] + 0.0722 * px[2];
+
+		ftxui::Cell cell;
+		cell.character = chars[len / (256 / lum)];
+		cell.foreground_color = ftxui::Color(px[0], px[1], px[2]);
+		return cell;
+	};
+}
+std::function<ftxui::Cell(int x, int y)> ImageView::block(const GdkPixbuf *npxb) {
+	static constexpr std::string block = "█";
+	int rs = gdk_pixbuf_get_rowstride(npxb);
+	int nc = gdk_pixbuf_get_n_channels(npxb);
+	return [npxb, rs, nc](int x, int y) -> ftxui::Cell {
+		int offset = y * rs + x * nc;
+		const guchar *px = &gdk_pixbuf_get_pixels(npxb)[offset];
+
+		ftxui::Cell cell;
+		cell.character = block;
+		cell.foreground_color = ftxui::Color(px[0], px[1], px[2]);
+		return cell;
+	};
+}
+std::function<ftxui::Cell(int x, int y)> ImageView::hblock(const GdkPixbuf *npxb) {
+	static constexpr std::string hblock = "▀";
+	int rs = gdk_pixbuf_get_rowstride(npxb);
+	int nc = gdk_pixbuf_get_n_channels(npxb);
+	return [npxb, rs, nc](int x, int y) -> ftxui::Cell {
+		// 2 lines in 1 character (top and bottom colors)
+		int offT = y * 2 * rs + x * nc;
+		int offB = (y * 2 + 1) * rs + x * nc;
+		const guchar *pxT = &gdk_pixbuf_get_pixels(npxb)[offT];
+		const guchar *pxB = &gdk_pixbuf_get_pixels(npxb)[offB];
+
+		ftxui::Cell cell;
+		cell.character = hblock;
+		cell.foreground_color = ftxui::Color(pxT[0], pxT[1], pxT[2]);
+		cell.background_color = ftxui::Color(pxB[0], pxB[1], pxB[2]);
+		return cell;
+	};
+}
+
+
+void ImageView::Render(ftxui::Screen& screen) {
+	int nWidth = box_.x_max - box_.x_min + 1;
+	int nHeight = box_.y_max - box_.y_min + 1;
+	const GdkPixbuf *npxb = gdk_pixbuf_scale_simple(pxb, nWidth, (mode == HBLOCK ? nHeight * 2 : nHeight), GDK_INTERP_BILINEAR);
+
+	bool writeCache = false;
+	ImgViewCache nCache{mode, nWidth, nHeight};
+	if (cache != nCache) {
+		writeCache = true;
+		if (lastImg) delete[] lastImg;
+		lastImg = new ftxui::Cell[nWidth * nHeight];
+		cache = nCache;
+	}
+
+	std::function<ftxui::Cell(int x, int y)> getPx;
+
+	if (writeCache) {
+		switch (mode) {
+		case BLOCK:
+			getPx = block(npxb);
+			break;
+		case HBLOCK:
+			getPx = hblock(npxb);
+			break;
+		default:
+			getPx = ascii(npxb);
+		}
+	} else {
+		getPx = [this](int x, int y) -> ftxui::Cell {
+			return lastImg[cache.w * y + x];
+		};
+	}
+
+	int sY = box_.y_min;
+	int yMax = box_.y_max - box_.y_min;
+	int xMax = box_.x_max - box_.x_min;
+
+	for (int y = 0; y <= yMax; y++, sY++) {
+		int sX = box_.x_min;
+
+		for (int x = 0; x <= xMax; x++, sX++) {
+			ftxui::Cell cell = getPx(x, y);
+			if (writeCache) lastImg[cache.w * y + x] = cell;
+			screen.CellAt(sX, sY) = cell;
+		}
+	}
+}
+ImageView::~ImageView() {
+	if (lastImg) delete[] lastImg;
+	gdk_pixbuf_unref(pxb);
+}
+
+bool ImgViewCache::operator==(const ImgViewCache &ivc) {
+	return ivc.mode == mode && ivc.w == w && ivc.h == h;
+}
+
 GpodArtwork::GpodArtwork(Itdb_Artwork *art, std::shared_ptr<Gpod> pod): art(art), gpod(pod) {
 	if (art == nullptr) {
 		// TODO make default thumbnail
 	}
 	gpod->photoDB.insert({art, getPtr()});
+}
+std::shared_ptr<ImageView> GpodArtwork::makeImageView() {
+	GdkPixbuf *pxb = operator GdkPixbuf *();
+	return std::make_shared<ImageView>(pxb);
 }
 static std::shared_ptr<GpodArtwork> findMake(GpodPtr gpod, Itdb_Artwork *art) {
 	try {
@@ -182,7 +306,6 @@ static std::shared_ptr<GpodArtwork> findMake(GpodPtr gpod, Itdb_Artwork *art) {
 		return std::make_shared<GpodArtwork>(art, gpod);
 	}
 }
-
 
 // gpod sort container
 GpodSortContainer::GpodSortContainer(GpodPtr gp): ascending(true), finalized(false), gpod(gp),
@@ -236,18 +359,15 @@ std::vector<GpodBasePtr> GpodSortContainer::get(const std::string &key) {
 void GpodSortContainer::sort(std::string key) {
 	sorts.insert({key, items});
 	std::vector<GpodBasePtr> &curSort = sorts.at(key);
-	std::sort(curSort.begin(), curSort.end(), [&key](const GpodBasePtr &a, const GpodBasePtr &b) -> bool {
-		return a->sort.at(key).compare(b->sort.at(key));
-	});
+	// uses GpodSortItem::<
+	std::sort(curSort.begin(), curSort.end());
 }
 void GpodSortContainer::addItem(GpodBasePtr base) {
 	items.push_back(base);
 	if (!finalized) return;
 	for (auto &p : sorts) {
 		std::vector<GpodBasePtr> &curSort = p.second;
-		auto iter = std::upper_bound(curSort.begin(), curSort.end(), base, [&p](const GpodBasePtr &a, const GpodBasePtr &b) -> bool {
-			return a->sort.at(p.first).compare(b->sort.at(p.first));
-		});
+		auto iter = std::upper_bound(curSort.begin(), curSort.end(), base);
 		curSort.insert(iter, base);
 	}
 }
