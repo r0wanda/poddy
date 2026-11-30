@@ -23,6 +23,7 @@ target_sources(poddy
 		src/main.cpp
 )
 
+set(HTTPLIB_REQUIRE_OPENSSL true)
 include(tools/json2hpp.cmake)
 add_subdirectory(external/ftxui)
 add_subdirectory(external/cpp-httplib)

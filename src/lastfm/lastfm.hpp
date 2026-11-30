@@ -43,7 +43,7 @@ private:
 	nlohmann::json authfetch(std::string method, std::map<std::string, std::string> opts);
 	LastfmResponse scrobble(std::vector<GpodTrackPtr> tracks, std::vector<unsigned long> tss);
 	inline std::string scrobbleI(int i, std::string key) const;
-	std::string md5(std::string sig);
+	std::string md5(const std::string &sig);
 	std::string encodeURIComponent(std::string decoded);
 	std::string sk;
 	std::string username;
@@ -51,5 +51,5 @@ private:
 	const std::string apikey;
 	const std::string secret;
 	const std::string userAgent;
-	const std::string baseUrl;
+	httplib::Client client;
 };

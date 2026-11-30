@@ -8,9 +8,7 @@
 #include <gpod/itdb.h>
 #include <openssl/evp.h>
 #include <openssl/md5.h>
-#include <curlpp/Easy.hpp>
-#include <curlpp/cURLpp.hpp>
-#include <curlpp/Options.hpp>
+#include <httplib.h>
 #include "lastfm.hpp"
 #include "cache.hpp"
 #include <gpod.hpp>
@@ -36,37 +34,31 @@ LastfmIgnore::LastfmIgnore(const nlohmann::json &sch) {
 Lastfm::Lastfm(const char *key, const char *sec):
 	apikey(key), secret(sec),
 	userAgent("poddy (https://github.com/r0wanda/poddy)"),
-	baseUrl("https://ws.audioscrobbler.com/2.0/"),
+	client("https://ws.audioscrobbler.com/2.0/"),
 	cache(cachePath / "lastpod.db", configPath / "ignore.json") {
-	cURLpp::initialize();
+	client.set_default_headers({
+		{ "User-Agent", userAgent }
+	});
 };
 
 nlohmann::json Lastfm::fetch(std::string method, std::map<std::string, std::string> opts) {
-	std::list<std::string> headers;
-	headers.push_back("User-Agent: " + userAgent);
-	using namespace curlpp::Options;
-	curlpp::Easy req;
-	req.setOpt(new HttpHeader(headers));
 
 	// construct url
 	std::string url = baseUrl;
 	std::string sig = "";
-	opts["api_key"] = apikey;
-	opts["method"] = method;
+	httplib::Params param = {
+		{ "api_key", apikey },
+		{ "method", method }
+	};
 	bool first = true;
-	for (auto &opt : opts) {
-		if (first) {
-			url += "?";
-			first = false;
-		} else url += "&";
-		url += opt.first + "=" + opt.second;
+	for (const std::pair<std::string, std::string> &opt : opts) {
+		param.insert(opt);
 		sig += opt.first + opt.second;
 	}
 	url += "&format=json";
 	sig += secret;
 	url += "&api_sig=" + md5(sig);
 
-	//std::cout << url << std::endl;
 	req.setOpt(new Url(url));
 	std::ostringstream sstrm;
 	sstrm << req;
@@ -79,43 +71,33 @@ nlohmann::json Lastfm::fetch(std::string method, std::map<std::string, std::stri
 nlohmann::json Lastfm::post(std::string method, std::map<std::string, std::string> opts) {
 	std::string url = baseUrl;
 	std::string sig = "";
-	opts["api_key"] = apikey;
-	opts["method"] = method;
-	opts["sk"] = sk;
-	std::string body = "";
-	bool first = true;
-	for (auto &opt : opts) {
-		//std::cout << opt.first << ":" << opt.second << std::endl;
-		if (first) {
-			//body += "?";
-			first = false;
-		} else body += "&";
-		body += encodeURIComponent(opt.first) + "=" + encodeURIComponent(opt.second);
+	httplib::Params param = {
+		{ "api_key", apikey },
+		{ "method", method },
+		{ "sk", sk }
+	};
+	for (const std::pair<std::string, std::string> &opt : opts) {
+		param.insert(opt);
 		sig += opt.first + opt.second;
 	}
 	sig += secret;
-	body += "&api_sig=" + md5(sig);
-	body += "&format=json";
+	param.insert({ "api_sig", md5(sig) });
+	param.insert({ "format", "json" });
 
 	//std::cout << body << std::endl;
+	httplib::Headers headers = {
+		{ "Content-Type", "application/x-www-form-urlencoded" },
+		{ "Content-Length", std::to_strong(body.length()) }
+	};
+	auto res = client.Post("/", headers, param)
 
-	std::list<std::string> headers;
-	headers.push_back("User-Agent: " + userAgent);
-	headers.push_back("Content-Type: application/x-www-form-urlencoded");
-	headers.push_back("Content-Length: " + std::to_string(body.length()));
-	using namespace curlpp::Options;
-	curlpp::Easy req;
-	req.setOpt(new HttpHeader(headers));
-	req.setOpt(new Encoding("utf8"));
-	req.setOpt(new PostFields(body));
-	req.setOpt(new PostFieldSize(body.length()));
-	req.setOpt(new Url(url));
-	std::ostringstream sstrm;
-	sstrm << req;
+	if (!res) {
+		errq->error(httplib::to_string(res.error()))
+		return nlohmann::json::parse("{}");
+	}
 
-	//std::cout << sstrm.str();
-	nlohmann::json res = nlohmann::json::parse(sstrm.str());
-	if (res.contains("error")) std::cerr << "error " << res["error"] << ": " << res["message"] << std::endl;
+	nlohmann::json res = nlohmann::json::parse(res->body);
+	if (res.contains("error")) errq->error(res["error"] << ": " << res.value("message", "no message"));
 	return res;
 }
 
@@ -205,7 +187,7 @@ std::string Lastfm::scrobbleI(int i, std::string key) const {
 	return str;
 }
 
-std::string Lastfm::md5(std::string sig) {
+std::string Lastfm::md5(const std::string &sig) {
 	std::ostringstream ssig;
 	unsigned char digest[MD5_DIGEST_LENGTH];
 #if OPENSSL_VERSION_NUMBER >= 0x30000000L
@@ -220,25 +202,6 @@ std::string Lastfm::md5(std::string sig) {
 		ssig << std::hex << std::setw(2) << std::setfill('0') << static_cast<int>(digest[i]);
 	}
 	return ssig.str();
-}
-
-std::string Lastfm::encodeURIComponent(std::string decoded) {
-	// https://gist.github.com/arthurafarias/56fec2cd49a32f374c02d1df2b6c350f
-    std::ostringstream oss;
-    std::regex r("[!'\\(\\)*-.0-9A-Za-z_~]");
-
-    for (char &c : decoded)
-    {
-        if (std::regex_match((std::string){c}, r))
-        {
-            oss << c;
-        }
-        else
-        {
-            oss << "%" << std::uppercase << std::hex << (0xff & c);
-        }
-    }
-    return oss.str();
 }
 
 void Lastfm::scrobbleDb() {
