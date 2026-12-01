@@ -35,6 +35,7 @@ namespace PodUtil {
 		ErrQ(const char *str, bool isFatal);
 		ErrQ(GError *&err, bool isFatal);
 		ErrQ(const ErrQ &err);
+		ErrQ(const std::exception &ex);
 		std::shared_ptr<ErrorQueue> errq;
 		const std::string msg;
 		bool fatal;

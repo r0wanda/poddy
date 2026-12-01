@@ -124,6 +124,7 @@ ErrQ::ErrQ(GError *&err, bool isFatal): msg(std::to_string(err->code) + err->mes
 	err = nullptr;
 }
 ErrQ::ErrQ(const ErrQ &err): errq(err.errq), msg(err.msg), fatal(err.fatal) {}
+ErrQ(const std::exception &ex): msg(ex.what()), fatal(false) {}
 
 ErrorQueue::ErrorQueue(std::string nm): name(nm) {}
 ErrorQueue::ErrorQueue(std::string nm, ErrorQueuePtr padre): name(nm), parent(padre) {}

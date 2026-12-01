@@ -18,8 +18,8 @@
                 "/usr/include/udisks2",
                 "${workspaceFolder}/build/src",
                 "${workspaceFolder}/src/**",
-                "${workspaceFolder}/external/json-schema-validator/src",
-                "${workspaceFolder}/external/semver/include",
+                "${workspaceFolder}/external/*/src",
+				"${workspaceFolder}/external/*",
                 "${workspaceFolder}/build/src/*"
             ],
             "defines": [

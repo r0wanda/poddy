@@ -41,41 +41,41 @@ Lastfm::Lastfm(const char *key, const char *sec):
 	});
 };
 
-nlohmann::json Lastfm::fetch(std::string method, std::map<std::string, std::string> opts) {
-
-	// construct url
-	std::string url = baseUrl;
+nlohmann::json Lastfm::fetch(const std::string &method, std::map<std::string, std::string> opts) {
 	std::string sig = "";
-	httplib::Params param = {
+	httplib::Params param;
+	opts.insert({
 		{ "api_key", apikey },
 		{ "method", method }
-	};
+	});
 	bool first = true;
 	for (const std::pair<std::string, std::string> &opt : opts) {
 		param.insert(opt);
 		sig += opt.first + opt.second;
 	}
-	url += "&format=json";
+	param.insert({ "format", "json" });
 	sig += secret;
-	url += "&api_sig=" + md5(sig);
+	param.insert("api_sig", md5(sig)});
 
-	req.setOpt(new Url(url));
-	std::ostringstream sstrm;
-	sstrm << req;
+	auto res = httplib::Get("/", params);
+	if (!res) {
+		errq->error(httplib::to_string(res.error()))
+		return nlohmann::json::parse("{}");
+	}
 
-	nlohmann::json res = nlohmann::json::parse(sstrm.str());
-	if (res.contains("error")) std::cerr << "error " << res["error"] << ": " << res["message"] << std::endl;
+	nlohmann::json res = nlohmann::json::parse(res->body);
+	if (res.contains("error")) errq->error(res["error"] << ": " << res.value("message", "no message"));
 	return res;
 }
 
-nlohmann::json Lastfm::post(std::string method, std::map<std::string, std::string> opts) {
-	std::string url = baseUrl;
+nlohmann::json Lastfm::post(const std::string &method, std::map<std::string, std::string> opts) {
 	std::string sig = "";
-	httplib::Params param = {
+	httplib::Params param;
+	opts.insert({
 		{ "api_key", apikey },
 		{ "method", method },
 		{ "sk", sk }
-	};
+	});
 	for (const std::pair<std::string, std::string> &opt : opts) {
 		param.insert(opt);
 		sig += opt.first + opt.second;
@@ -109,12 +109,12 @@ nlohmann::json Lastfm::authfetch(std::string method, std::map<std::string, std::
 void Lastfm::load() {
 	if (!cache.lfmsk.empty()) {
 		sk = cache.lfmsk;
-		auto res = authfetch("user.getInfo", {});
-		if (!res.contains("error")) {
-			username = res["user"]["name"];
+		nlohmann::json res = authfetch("user.getInfo", {});
+		try {
+			username = res.at("user").at("name");
 			return;
-		} else {
-			// TODO: handle errors
+		} catch (const std::exception &ex) {
+			errq->error(ex);
 		}
 	}
 	//std::cout << "logging in" << std::endl;
@@ -137,9 +137,16 @@ void Lastfm::login() {
 	//std::cout << "press enter when authentication is complete";
 	//std::cin.ignore();
 
-	nlohmann::json session = fetch("auth.getSession", {{"token", token}});
-	sk = session["session"]["key"];
-	std::cout << "logged in as " << session["session"]["name"] << std::endl;
+	nlohmann::json session = fetch("auth.getSession", {{ "token", token }});
+	std::string name;
+	try {
+		sk = session.at("session").at("key");
+		name = session.at("session").at("name")
+	} catch (const std::exception &ex) {
+		// TODO: handle errors
+	}
+	// TODO: display
+	std::cout << "logged in as " << name << std::endl;
 }
 
 LastfmResponse Lastfm::scrobble(const std::vector<const GpodTrackPtr> &tracks, const std::vector<unsigned long> &tss) {
@@ -168,11 +175,17 @@ LastfmResponse Lastfm::scrobble(const std::vector<const GpodTrackPtr> &tracks, c
 
 	nlohmann::json res = post("track.scrobble", body);
 	//std::cerr << res << std::endl;
+	// TODO: report which tracks were ignored
 	if (res.contains("error")) {
 		report.ignored = tracks.size();
 	} else {
-		report.ignored += res["scrobbles"]["@attr"]["ignored"];
-		report.accepted += res["scrobbles"]["@attr"]["accepted"];
+		try {
+			const nlohmann::json &attr = res.at("scrobbles").at("@attr");
+			report.ignored += attr.at("ignored");
+			report.accepted += attr.at("accepted");
+		} catch (const std::exception &ex) {
+			report.ignored(tracks.size());
+		}
 	}
 	
 	return report;
@@ -254,6 +267,5 @@ void Lastfm::scrobbleDb() {
 	//std::cout << "ignored " << ign << " songs" << std::endl;
 
 	cache.write();
-	cURLpp::terminate();
 	return 0;
 }
