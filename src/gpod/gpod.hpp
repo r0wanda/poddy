@@ -15,6 +15,7 @@
 #include <taglib/tag.h>
 #include <taglib/fileref.h>
 #include <gdk-pixbuf/gdk-pixbuf.h>
+#include <ftxui/dom/elements.hpp>
 #include <util.hpp>
 
 // typedefs
@@ -114,10 +115,13 @@ private:
 };
 
 struct ImgViewCache {
-	ImageView::ImgMode mode;
+	int mode;
 	int w;
 	int h;
 	bool operator==(const ImgViewCache &ivc);
+	inline bool operator!=(const ImgViewCache &ivc) {
+		return !operator==(ivc);
+	}
 };
 class ImageView: public ftxui::Node {
 public:
@@ -139,9 +143,9 @@ private:
 	ImgViewCache cache;
 	ftxui::Cell *lastImg;
 	ImgMode mode;
-	std::function<ftxui::Cell(int x, int y)> ImageView::ascii(const GdkPixbuf *npxb);
-	std::function<ftxui::Cell(int x, int y)> ImageView::block(const GdkPixbuf *npxb);
-	std::function<ftxui::Cell(int x, int y)> ImageView::hblock(const GdkPixbuf *npxb);
+	std::function<ftxui::Cell(int x, int y)> ascii(const GdkPixbuf *npxb);
+	std::function<ftxui::Cell(int x, int y)> block(const GdkPixbuf *npxb);
+	std::function<ftxui::Cell(int x, int y)> hblock(const GdkPixbuf *npxb);
 	GdkPixbuf *pxb;
 	static const GdkPixbuf *placeholder;
 };
@@ -155,9 +159,7 @@ public:
 	explicit inline operator Itdb_Artwork*() {
 		return art;
 	}
-	explicit inline operator GdkPixbuf*() const {
-		return GDK_PIXBUF(itdb_thumb_to_pixbuf_at_size(static_cast<Itdb_Device*>(*gpod), art->thumbnail, 0, 0)); // 0, 0 = dont scale
-	}
+	explicit operator GdkPixbuf*() const;
 	/**
 	 * @brief find gpodartwork in gpodphotodb, if not found create new artwork
 	 * 
@@ -165,7 +167,7 @@ public:
 	 * @param art 
 	 * @return GpodArtworkPtr 
 	 */
-	static GpodArtworkPtr findMake(GpodPtr gpod, Itdb_Artwork *art);
+	static GpodArtworkPtr findMake(Itdb_Artwork *art, GpodPtr gpod);
 protected:
 	GpodPtr gpod;
 	Itdb_Artwork *art = nullptr;

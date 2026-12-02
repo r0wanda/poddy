@@ -5,8 +5,6 @@
 #include <vector>
 #include <glib.h>
 #include <filesystem>
-#include <gdk-pixbuf/gdk-pixbuf.h>
-#include <ftxui/dom/elements.hpp>
 
 namespace PodUtil {
 	bool startConfig();
@@ -39,7 +37,7 @@ namespace PodUtil {
 		std::shared_ptr<ErrorQueue> errq;
 		const std::string msg;
 		bool fatal;
-		bool warning;
+		bool warning = false;
 	};
 	class ErrorQueue : public GetPtr<ErrorQueue> {
 	public:

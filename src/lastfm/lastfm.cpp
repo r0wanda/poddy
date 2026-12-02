@@ -55,11 +55,11 @@ nlohmann::json Lastfm::fetch(const std::string &method, std::map<std::string, st
 	}
 	param.insert({ "format", "json" });
 	sig += secret;
-	param.insert("api_sig", md5(sig)});
+	param.insert({ "api_sig", md5(sig) });
 
 	auto res = httplib::Get("/", params);
 	if (!res) {
-		errq->error(httplib::to_string(res.error()))
+		errq->error(httplib::to_string(res.error()));
 		return nlohmann::json::parse("{}");
 	}
 

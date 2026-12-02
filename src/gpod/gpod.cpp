@@ -74,7 +74,7 @@ GpodTrackPlayData::GpodTrackPlayData(Itdb_Track *tr):
 #undef _gts
 
 GpodTrack::GpodTrack(Itdb_Track *tr, GpodPtr gp): GpodBase::GpodBase(GpodBase::Type::Track, tr->title, gp),
-	playData(tr), trackData(tr), artwork(GpodArtwork::findMake(gp, tr->artwork)) {
+	playData(tr), trackData(tr), artwork(GpodArtwork::findMake(tr->artwork, gp)) {
 	sort.insert({"Artist", { "", true }});
 	sort.insert({"Album", { "", true, static_cast<int>(trackData.trackN) }});
 	sort.insert({"Release Date", { std::to_string(tr->year), false }});
@@ -105,7 +105,7 @@ std::string GpodTrack::display() const {
 }
 
 GpodAlbum::GpodAlbum(const std::string &n, const std::string &sortNm, int year, Itdb_Artwork *art, GpodArtistPtr arst, GpodPtr gp):
-	GpodBase::GpodBase(GpodBase::Type::Album, n, sortNm, gp), artist(arst), artwork(GpodArtwork::findMake(gp, art)) {
+	GpodBase::GpodBase(GpodBase::Type::Album, n, sortNm, gp), artist(arst), artwork(GpodArtwork::findMake(art, gp)) {
 	artist->addAlbum(getPtr<GpodAlbum>());
 	sort.insert({"Artist", { artist->sortName, true }});
 	sort.insert({"Release Date", { std::to_string(year), false }});
@@ -170,11 +170,11 @@ void GpodArtist::finalize() {
 }
 
 const GdkPixbuf *ImageView::placeholder = nullptr;
-explicit ImageView::ImageView(GdkPixbuf *_pxb): lastImg(nullptr), pxb(_pxb), cache({ASCII, 0, 0}), mode(ASCII) {
+ImageView::ImageView(GdkPixbuf *_pxb): lastImg(nullptr), pxb(_pxb), cache({ASCII, 0, 0}), mode(ASCII) {
 	if (pxb == nullptr || gdk_pixbuf_get_colorspace(pxb) != GDK_COLORSPACE_RGB || gdk_pixbuf_get_bits_per_sample(pxb) != 8)
 		pxb = gdk_pixbuf_copy(placeholder);
 }
-explicit ImageView::ImageView(const GdkPixbuf *_pxb): lastImg(nullptr), pxb(gdk_pixbuf_copy(_pxb)), cache({ASCII, 0, 0}), mode(ASCII) {
+ImageView::ImageView(const GdkPixbuf *_pxb): lastImg(nullptr), pxb(gdk_pixbuf_copy(_pxb)), cache({ASCII, 0, 0}), mode(ASCII) {
 	if (pxb == nullptr || gdk_pixbuf_get_colorspace(pxb) != GDK_COLORSPACE_RGB || gdk_pixbuf_get_bits_per_sample(pxb) != 8)
 		pxb = gdk_pixbuf_copy(placeholder);
 }
@@ -282,24 +282,27 @@ void ImageView::Render(ftxui::Screen& screen) {
 }
 ImageView::~ImageView() {
 	if (lastImg) delete[] lastImg;
-	gdk_pixbuf_unref(pxb);
+	g_object_unref(pxb);
 }
 
 bool ImgViewCache::operator==(const ImgViewCache &ivc) {
 	return ivc.mode == mode && ivc.w == w && ivc.h == h;
 }
 
-GpodArtwork::GpodArtwork(Itdb_Artwork *art, std::shared_ptr<Gpod> pod): art(art), gpod(pod) {
+GpodArtwork::GpodArtwork(Itdb_Artwork *art, GpodPtr pod): art(art), gpod(pod) {
 	if (art == nullptr) {
 		// TODO make default thumbnail
 	}
 	gpod->photoDB.insert({art, getPtr()});
 }
+GpodArtwork::operator GdkPixbuf*() const {
+	return GDK_PIXBUF(itdb_thumb_to_pixbuf_at_size(static_cast<Itdb_Device*>(*gpod.get()), art->thumbnail, 0, 0)); // 0, 0 = dont scale
+}
 std::shared_ptr<ImageView> GpodArtwork::makeImageView() {
 	GdkPixbuf *pxb = operator GdkPixbuf *();
 	return std::make_shared<ImageView>(pxb);
 }
-static std::shared_ptr<GpodArtwork> findMake(GpodPtr gpod, Itdb_Artwork *art) {
+std::shared_ptr<GpodArtwork> findMake(Itdb_Artwork *art, GpodPtr gpod) {
 	try {
 		return gpod->photoDB.at(art);
 	} catch (std::out_of_range&) {
@@ -433,7 +436,7 @@ void Gpod::process(std::function<void(int)> perCb) {
 		if (alOpt.has_value()) {
 			album = alOpt.value();
 		} else {
-			album = std::make_shared<GpodAlbum>(alName, tr->sort_album, year, artist->getPtr<GpodArtist>(), getPtr());
+			album = std::make_shared<GpodAlbum>(alName, tr->sort_album, year, tr->artwork, artist->getPtr<GpodArtist>(), getPtr());
 			addAlbum(album);
 		}
 		album->addTrack(gt);
@@ -454,7 +457,4 @@ void Gpod::eject() {
 }
 
 Gpod::~Gpod() {
-}
-
-void GpodArtwork::write(GpodTrackPtr tr) {
 }
