@@ -68,7 +68,7 @@ static void notifWorker(std::stop_token tok, FindDev *findd) {
 	g_main_context_unref(ctx);
 }
 
-FindDev::FindDev(TuiPtr _tui): tui(_tui), menuSel(0) {
+FindDev::FindDev(Tui *_tui): tui(_tui), menuSel(0) {
 #ifdef IS_LINUX
 	GError *err = nullptr;
     client = udisks_client_new_sync(nullptr, &err);
@@ -110,7 +110,7 @@ void FindDev::setupPopup() {
 	static const std::vector<std::string> icons{"✓", "?", "✕"};
 	using namespace ftxui;
 	Components ents;
-	for (const DiskDevPtr &dd : devs) {
+	for (const DiskDev *dd : devs) {
 		MenuEntryOption opt;
 		opt.transform = [&dd](EntryState st) {
 			st.label = (st.active ? "> " : "  ") + st.label;
@@ -170,16 +170,20 @@ void FindDev::refresh() {
 		std::string uuid(udisks_block_get_id_uuid(block));
 		uuids.insert(uuid);
 		// check if dev is already in list
-		if (std::find_if(devs.begin(), devs.end(), [&uuid](DiskDevPtr const &d) -> bool {
+		if (std::find_if(devs.begin(), devs.end(), [&uuid](const DiskDev *d) -> bool {
 			return d->uuid == uuid;
 		}) != devs.end()) continue;
 
 		// create new dev if not yet added
-		DiskDevPtr ddev = std::make_shared<DiskDev>(block, fs, this);
+		DiskDev *ddev = new DiskDev(block, fs, this);
 		devs.push_back(ddev);
     }
-	std::erase_if(devs, [&uuids](const DiskDevPtr &dd) {
-		return !uuids.contains(dd->uuid);
+	std::erase_if(devs, [&uuids](DiskDev *dd) {
+		if (uuids.contains(dd->uuid)) return false;
+		else {
+			delete dd;
+			return true;
+		}
 	});
     g_list_free_full(objects, g_object_unref);
 #endif
@@ -193,8 +197,8 @@ FindDev::~FindDev() {
 #ifdef IS_LINUX
 	g_object_unref(client);
 #endif
-	for (auto &dd : devs) {
-		dd.reset();
+	for (DiskDev *dd : devs) {
+		delete dd;
 	}
 }
 
