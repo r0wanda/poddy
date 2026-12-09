@@ -381,6 +381,12 @@ std::vector<std::string> GpodSortContainer::sortKeys() const {
 	const auto &keys = std::views::keys(sorts);
 	return std::vector<std::string>(keys.begin(), keys.end());
 }
+GpodSortContainer::~GpodSortContainer() {
+	for (GpodBase *b : items) {
+		delete b;
+	}
+}
+
 
 // gpod main class
 Gpod::Gpod(const std::string &dbPath):

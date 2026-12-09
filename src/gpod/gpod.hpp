@@ -20,20 +20,20 @@
 
 // typedefs
 class Gpod;
-typedef std::shared_ptr<Gpod> GpodPtr;
+//typedef std::shared_ptr<Gpod> GpodPtr;
 class GpodBase;
-typedef std::shared_ptr<GpodBase> GpodBasePtr;
+//typedef std::shared_ptr<GpodBase> GpodBasePtr;
 class GpodArtwork;
-typedef std::shared_ptr<GpodArtwork> GpodArtworkPtr;
-typedef std::unordered_map<Itdb_Artwork*, GpodArtworkPtr> GpodPhotoDB;
+//typedef std::shared_ptr<GpodArtwork> GpodArtworkPtr;
+typedef std::unordered_map<Itdb_Artwork*, GpodArtwork*> GpodPhotoDB;
 class GpodTrack;
-typedef std::shared_ptr<GpodTrack> GpodTrackPtr;
+//typedef std::shared_ptr<GpodTrack> GpodTrackPtr;
 class GpodAlbum;
-typedef std::shared_ptr<GpodAlbum> GpodAlbumPtr;
+//typedef std::shared_ptr<GpodAlbum> GpodAlbumPtr;
 class GpodArtist;
-typedef std::shared_ptr<GpodArtist> GpodArtistPtr;
+//typedef std::shared_ptr<GpodArtist> GpodArtistPtr;
 class GpodSortContainer;
-typedef std::shared_ptr<GpodSortContainer> GpodSortContainerPtr;
+//typedef std::shared_ptr<GpodSortContainer> GpodSortContainerPtr;
 
 struct GpodSettings {
 	bool eject;
@@ -58,7 +58,7 @@ typedef std::map<const std::string, GpodSortItem> GpodSortMap;
  * @brief gpod base class
  * 
  */
-class GpodBase : public PodUtil::GetPtr<GpodBase> {
+class GpodBase {
 public:
 	enum Type {
 		Track,
@@ -67,9 +67,9 @@ public:
 		Playlist
 	};
 	static constexpr std::string typeStr(Type tp);
-	GpodBase(Type tp, GpodPtr gp);
-	GpodBase(Type tp, std::string nm, GpodPtr gp);
-	GpodBase(Type tp, std::string nm, std::string sortNm, GpodPtr gp);
+	GpodBase(Type tp, Gpod *gp);
+	GpodBase(Type tp, std::string nm, Gpod *gp);
+	GpodBase(Type tp, std::string nm, std::string sortNm, Gpod *gp);
 	const Type type;
 	std::string name;
 	std::string sortName;
@@ -80,13 +80,14 @@ public:
 
 	friend class Gpod;
 private:
-	GpodPtr gpod = nullptr;
+	Gpod *gpod = nullptr;
 	void errQInit();
 };
 
 /**
  * @brief sort gpodbase objects
- * 
+ * takes ownership of objects, will free when closed
+ * should remain open until end of program
  */
 class GpodSortContainer : public PodUtil::GetPtr<GpodSortContainer> {
 public:
@@ -102,15 +103,17 @@ public:
 
 	std::string currentName;
 	bool ascending;
-	std::vector<GpodBasePtr> items;
+	std::vector<GpodBase*> items;
 	PodUtil::ErrorQueuePtr errq;
 	
+	~GpodSortContainer();
+
 	friend class Gpod;
 	friend class GpodBase;
 protected:
 	bool finalized;
 private:
-	std::map<std::string, std::vector<GpodBasePtr>> sorts;
+	std::map<std::string, std::vector<GpodBase>> sorts;
 	GpodPtr gpod;
 };
 
@@ -283,18 +286,18 @@ protected:
 
 class Gpod : public PodUtil::GetPtr<Gpod> {
 public:
-	GpodSortContainerPtr tracks;
-	GpodSortContainerPtr artists;
-	GpodSortContainerPtr albums;
-	GpodSortContainerPtr playlists;
+	GpodSortContainer tracks;
+	GpodSortContainer artists;
+	GpodSortContainer albums;
+	GpodSortContainer playlists;
 	std::unordered_map<std::string, GpodArtistPtr> artistMap;
 	GpodPhotoDB photoDB;
 
 	Gpod(const std::string &dbPath);
 
-	void addTrack(GpodTrackPtr tr);
-	void addArtist(GpodArtistPtr ar);
-	void addAlbum(GpodAlbumPtr al);
+	void addTrack(GpodTrack *tr);
+	void addArtist(GpodArtist *ar);
+	void addAlbum(GpodAlbum *al);
 	void process(std::function<void(int)> perCb);
 	void eject();
 
