@@ -1,3 +1,3 @@
 #include <nlohmann/json.hpp>
 
-extern const nlohmann::json ignoreSchema;
+extern nlohmann::json lastfmSchema();

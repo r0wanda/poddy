@@ -24,11 +24,19 @@ int main(int argc, char **argv) {
 		ss << (int)ch << ",";
 	}
 	std::string out = ss.str() + "0x00";
-
+ 
+	#define tmpl "#include \"%s.hpp\"\n" \
+	"const unsigned char _%s[%lu] = {%s};\n" \
+	"nlohmann::json %s() {\nstatic const nlohmann::json __%s = nlohmann::json::parse(_%s, _%s + %lu);\n" \
+	"return __%s;\n" \
+	"}"
+	const size_t sz = sizeof(char) * (sizeof(tmpl) + srcF.size() + name.size() * 6 + out.size() + 128 /* for dump.size */);
+	char *outs = static_cast<char*>(malloc(sz));
+	if (!outs) return 1;
+	const char *cn = name.c_str();
+	snprintf(outs, sz, tmpl, srcF.c_str(), cn, dump.size() + 1, out.c_str(), cn, cn, cn, cn, dump.size(), cn);
 	std::ofstream outf(name + ".cpp");
-	outf << "#include \"" << srcF << ".hpp\"\n"
-		 << "const unsigned char _" << name << "[" << dump.size() + 1 << "] = {" << out << "};\n"
-		 << "const nlohmann::json " << name << " = nlohmann::json::parse(_" << name << ", _" << name << " + " << dump.size() << ");\n";
+	outf << outs;
 	outf.close();
 	return 0;
 }

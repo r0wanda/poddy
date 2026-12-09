@@ -14,4 +14,6 @@ target_sources(LastFm
 
 find_package(OpenSSL COMPONENTS Crypto REQUIRED)
 
+gen_json(LastFm lastfmSchema)
+
 target_link_libraries(LastFm PRIVATE PodSettingsOpenSSL::Crypto httplib GpodXX)

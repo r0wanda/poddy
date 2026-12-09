@@ -302,7 +302,7 @@ std::shared_ptr<ImageView> GpodArtwork::makeImageView() {
 	GdkPixbuf *pxb = operator GdkPixbuf *();
 	return std::make_shared<ImageView>(pxb);
 }
-std::shared_ptr<GpodArtwork> findMake(Itdb_Artwork *art, GpodPtr gpod) {
+std::shared_ptr<GpodArtwork> GpodArtwork::findMake(Itdb_Artwork *art, GpodPtr gpod) {
 	try {
 		return gpod->photoDB.at(art);
 	} catch (std::out_of_range&) {

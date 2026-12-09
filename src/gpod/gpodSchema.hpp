@@ -1,3 +1,3 @@
 #include <nlohmann/json.hpp>
 
-extern const nlohmann::json gpodSchema;
+extern nlohmann::json gpodSchema();

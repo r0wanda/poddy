@@ -39,7 +39,7 @@ PodSettingsMod::PodSettingsMod() {}
 PodSettingsMod::~PodSettingsMod() {}
 //PodSettingsMod::PodSettingsMod(std::string _name, std::shared_ptr<Poddy> pod): IndepPodMod::IndepPodMod(_name, pod), PodSettings::PodSettings(_name, pod), PodMod::PodMod(_name, pod) {}
 
-const nlohmann::json_schema::json_validator PodManifestT::schema{manifestSchema};
+const nlohmann::json_schema::json_validator PodManifestT::schema{manifestSchema()};
 PodManifestT::PodManifestT(const nlohmann::json &manif) {
 	schema.validate(manif);
 	url = manif.at("url");
