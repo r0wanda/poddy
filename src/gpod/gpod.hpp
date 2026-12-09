@@ -91,13 +91,13 @@ private:
  */
 class GpodSortContainer : public PodUtil::GetPtr<GpodSortContainer> {
 public:
-	GpodSortContainer(GpodPtr gp);
-	GpodSortContainer(std::vector<GpodBasePtr> vec, GpodPtr gp);
+	GpodSortContainer(Gpod *gp);
+	GpodSortContainer(std::vector<GpodBase*> vec, Gpod *gp);
 	
-	std::vector<GpodBasePtr> get(const std::string &key);
+	std::vector<GpodBase*> get(const std::string &key);
 	void sort(std::string key);
 	void initSorts();
-	void addItem(GpodBasePtr base);
+	void addItem(GpodBase* base);
 	void finalize();
 	std::vector<std::string> sortKeys() const;
 
@@ -113,8 +113,8 @@ public:
 protected:
 	bool finalized;
 private:
-	std::map<std::string, std::vector<GpodBase>> sorts;
-	GpodPtr gpod;
+	std::map<std::string, std::vector<GpodBase*>> sorts;
+	Gpod *gpod;
 };
 
 struct ImgViewCache {
@@ -153,9 +153,8 @@ private:
 	static const GdkPixbuf *placeholder;
 };
 
-class GpodArtwork : public PodUtil::GetPtr<GpodArtwork> {
+class GpodArtwork {
 public:
-	GpodArtwork(Itdb_Artwork *art, GpodPtr pod);
 	//void write(GpodTrackPtr tr);
 	std::shared_ptr<ImageView> makeImageView();
 	
@@ -170,12 +169,12 @@ public:
 	 * @param art 
 	 * @return GpodArtworkPtr 
 	 */
-	static GpodArtworkPtr findMake(Itdb_Artwork *art, GpodPtr gpod);
+	static GpodArtwork *findMake(Itdb_Artwork *art, Gpod *gpod);
 protected:
-	GpodPtr gpod;
+	Gpod *gpod;
 	Itdb_Artwork *art = nullptr;
 private:
-	
+	GpodArtwork(Itdb_Artwork *art, Gpod *pod);
 };
 typedef std::pair<uint8_t, uint8_t> _ImageSz;
 
@@ -215,16 +214,16 @@ struct GpodTrackPlayData {
 
 class GpodTrack : public GpodBase {
 public:
-	GpodArtistPtr artist;
-	GpodAlbumPtr album;
+	GpodArtist *artist;
+	GpodAlbum *album;
 	GpodTrackPlayData playData;
 	GpodTrackData trackData;
-	GpodArtworkPtr artwork;
+	GpodArtwork *artwork;
 	
-	GpodTrack(Itdb_Track *tr, GpodPtr gp);
-	GpodTrack(TagLib::FileRef ref, GpodPtr gp);
-	void setArtist(GpodArtistPtr ar);
-	void setAlbum(GpodAlbumPtr al);
+	GpodTrack(Itdb_Track *tr, Gpod *gp);
+	GpodTrack(TagLib::FileRef ref, Gpod *gp);
+	void setArtist(GpodArtist *ar);
+	void setAlbum(GpodAlbum *al);
 	std::string display() const override;
 	explicit inline operator Itdb_Track*() {
 		return track;
@@ -235,15 +234,15 @@ protected:
 
 class GpodAlbum : public GpodBase {
 public:
-	GpodArtistPtr artist;
-	GpodArtworkPtr artwork;
+	GpodArtist *artist;
+	GpodArtwork *artwork;
 	// not gpodsortcontainer bc album tracks have a set order
 	// maybe in future add sorting in album view? cant think of a reason tho
-	std::vector<GpodTrackPtr> tracks;
+	std::vector<GpodTrack*> tracks;
 
-	GpodAlbum(const std::string &n, const std::string &sortNm, int year, Itdb_Artwork *art, GpodArtistPtr arst, GpodPtr gp);
+	GpodAlbum(const std::string &n, const std::string &sortNm, int year, Itdb_Artwork *art, GpodArtist *arst, Gpod *gp);
 
-	void addTrack(GpodTrackPtr tr);
+	void addTrack(GpodTrack *tr);
 
 	std::string display() const override;
 protected:
@@ -256,14 +255,14 @@ struct GpodArtistSort {
 
 class GpodArtist : public GpodBase {
 public:
-	GpodSortContainerPtr tracks;
-	GpodSortContainerPtr albums;
+	GpodSortContainer tracks;
+	GpodSortContainer albums;
 
-	GpodArtist(const std::string &n, const std::string &sortNm, GpodPtr gp);
+	GpodArtist(const std::string &n, const std::string &sortNm, Gpod *gp);
 
-	void addTrack(GpodTrackPtr tr);
-	void addAlbum(GpodAlbumPtr al, bool addTracks = false);
-	std::optional<GpodAlbumPtr> getAlbum(std::string name);
+	void addTrack(GpodTrack *tr);
+	void addAlbum(GpodAlbum *al, bool addTracks = false);
+	GpodAlbum* getAlbum(std::string name);
 	//std::string display() const override;
 	void finalize();
 protected:
@@ -273,7 +272,7 @@ protected:
 
 class GpodPlaylist : public GpodBase {
 public:
-	std::vector<GpodTrackPtr> tracks;
+	std::vector<GpodTrack*> tracks;
 	explicit inline operator Itdb_Playlist*() {
 		return plist;
 	}
@@ -284,13 +283,13 @@ protected:
 #define GPODPLAYLIST(b) GPODBASEPTR_CAST(b, GpodPlaylist)
 
 
-class Gpod : public PodUtil::GetPtr<Gpod> {
+class Gpod {
 public:
 	GpodSortContainer tracks;
 	GpodSortContainer artists;
 	GpodSortContainer albums;
 	GpodSortContainer playlists;
-	std::unordered_map<std::string, GpodArtistPtr> artistMap;
+	std::unordered_map<std::string, GpodArtist*> artistMap;
 	GpodPhotoDB photoDB;
 
 	Gpod(const std::string &dbPath);

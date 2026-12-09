@@ -2,7 +2,8 @@
 #include <algorithm>
 #include <tui.hpp>
 
-DyPodMod::DyPodMod(std::string path, std::shared_ptr<Tui> tui): errq(std::make_shared<PodUtil::ErrorQueue>(path, tui->errq)) {
+DyPodMod::DyPodMod(std::string path, Tui *tui): errq(std::make_shared<PodUtil::ErrorQueue>(path, tui->errq)),
+init(nullptr), close(nullptr), rawPtr(nullptr) {
 	// init handle, wait to actually load symbols
 	handle = dlopen(path.c_str(), RTLD_LAZY);
 	char *err = dlerror();
@@ -13,66 +14,62 @@ DyPodMod::DyPodMod(std::string path, std::shared_ptr<Tui> tui): errq(std::make_s
 	}
 }
 
-PodModPtr DyPodMod::get(std::shared_ptr<Poddy> pod) {
-	if (sharedPtr) return sharedPtr;
-	if (!handle) return PodModPtr();
+PodMod *DyPodMod::get(Poddy *pod) {
+	if (rawPtr) return rawPtr;
+	if (!handle) return nullptr;
 
-	init = (dypodmod_t)dlsym(handle, "create_object");
+	init = static_cast<dypodmod_t>(dlsym(handle, "create_object"));
 	char *err = dlerror();
 	if (err) {
 		errq->error(err);
-		return PodModPtr();
+		return nullptr;
 	}
-	close = (dypodmodclose_t)dlsym(handle, "free_object");
+	close = static_cast<dypodmodclose_t>(dlsym(handle, "free_object"));
 	err = dlerror();
 	if (err) {
 		errq->error(err);
-		return PodModPtr();
+		return nullptr;
 	}
 
-	rawPtr = init(pod.get());
+	rawPtr = init(pod);
 
-	// no make_shared
-	return PodModPtr(rawPtr, [this]([[ maybe_unused ]] PodMod *mod) -> void {
-		// mod should be the current instance
-		free();
-	});
+	return rawPtr;
 }
 
-void DyPodMod::free() {
+void *DyPodMod::free() {
 	if (!rawPtr) return;
-	sharedPtr.reset();
 	close(rawPtr);
-	rawPtr = nullptr;
 	init = nullptr;
 	close = nullptr;
 	dlclose(handle);
 	handle = nullptr;
+	void *ptr = rawPtr; // for indexing purposes
+	rawPtr = nullptr;
+	return ptr;
 }
 DyPodMod::~DyPodMod() {
 	free();
 }
 
-ModManager::ModManager(std::shared_ptr<Poddy> pod, SettingsIfacePtr siface): IndepPodMod::IndepPodMod("mod manager", pod), settings(siface) {
+ModManager::ModManager(Poddy *pod, SettingsIface *siface): IndepPodMod::IndepPodMod("mod manager", pod), settings(siface) {
 	tabs = decltype(tabs)([this](const std::string &a, const std::string &b) -> bool {
 		// sort tabs by preset order
 		return std::find(order.begin(), order.end(), a) < std::find(order.begin(), order.end(), b);
 	});
 }
 
-void ModManager::addTab(PodModPtr tab) {
+void ModManager::addTab(PodMod *tab) {
 	// default: use cached order
 	auto orderIt = std::find(order.begin(), order.end(), tab->name);
 	if (orderIt == order.end()) {
 		// fallback: use order specified by manifest
-		PodManifestModPtr mod = tab->getPtr<PodManifestMod>();
-		if (mod) {
+		
+		if (PodManifestMod *mod = dynamic_cast<PodManifestMod*>(tab)) {
 			orderIt = std::find(order.begin(), order.end(), mod->manifest.before);
-		}
-		// fallback: insert before settings tab
-		if (!mod || orderIt == order.end()) {
+		} else if (orderIt == order.end()) {
+			// fallback: insert before settings tab
 			orderIt = std::find(order.begin(), order.end(), settings->name);
-			// secret fallback: insert at end if settings isnt found for some reason
+			// secret fallback: insert at end if settings isnt found for some reason (bc find returns end)
 		}
 	}
 	// order determines map sort
@@ -80,8 +77,22 @@ void ModManager::addTab(PodModPtr tab) {
 	tabs.insert({ tab->name, tab });
 }
 
-void ModManager::loadExternal(std::string path) {
-	DyPodModPtr dym = std::make_shared<DyPodMod>(path, tui);
-	externs.push_back(dym);
+void ModManager::loadExternal(const std::string &path) {
+	DyPodMod *dym = new DyPodMod(path, tui);
+	externs.insert(dym);
 	addTab(dym->get(poddy));
+}
+
+ModManager::~ModManager() {
+	// external mods use different free mechanism
+	std::unordered_set<void*> ign;
+	for (DyPodMod *dy : externs) {
+		void *ptr = dy->free();
+		ign.insert(ptr);
+	}
+	// free internal mods, ignoring externs
+	for (auto &p : tabs) {
+		if (ign.contains(reinterpret_cast<void*>(p.second))) continue;
+		delete p.second;
+	}
 }

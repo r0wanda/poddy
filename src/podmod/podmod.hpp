@@ -17,7 +17,7 @@ class Gpod;
  * @brief podmod without window
  * 
  */
-class IndepPodMod : public PodUtil::GetPtr<IndepPodMod> {
+class IndepPodMod {
 public:
 	const std::string name;
 	/**
@@ -25,17 +25,16 @@ public:
 	 * 
 	 * @param _name name of the module
 	 */
-	IndepPodMod(std::string _name, std::shared_ptr<Poddy> pod);
+	IndepPodMod(std::string _name, Poddy *pod);
 	PodUtil::ErrorQueuePtr errq;
 	virtual ~IndepPodMod() = default;
 protected:
 	std::filesystem::path configPath;
 	std::filesystem::path cachePath;
-	std::shared_ptr<Poddy> poddy;
-	std::shared_ptr<Gpod> gpod;
-	std::shared_ptr<Tui> tui;
+	Poddy *poddy;
+	Gpod *gpod;
+	Tui *tui;
 };
-typedef std::shared_ptr<IndepPodMod> IndepPodModPtr;
 
 /**
  * @brief module with window
@@ -48,7 +47,6 @@ public:
 	virtual ~PodMod() = 0;
 protected:
 };
-typedef std::shared_ptr<PodMod> PodModPtr;
-typedef std::function<PodModPtr(std::shared_ptr<Poddy>)> PodModWrapper;
+typedef std::function<PodMod*(Poddy*)> PodModWrapper;
 //typedef std::function<IndepPodModPtr(std::shared_ptr<Poddy>)>& IndepPodModWrapper;
-#define WRAPPODMOD(base) static_cast<PodModWrapper>([](std::shared_ptr<Poddy> pod) -> PodModPtr { return std::make_shared<base>(pod); })
+#define WRAPPODMOD(base) static_cast<PodModWrapper>([](Poddy *pod) -> PodMod* { return new base(pod); })

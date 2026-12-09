@@ -14,7 +14,6 @@
 
 bool searchIpod(std::string str) {
 	if (str.empty()) return false;
-	// case-insensitive search for ipod in name (https://stackoverflow.com/a/19839371)
 	static const std::regex rex("ipod", std::regex::icase);
 	return std::regex_search(str, rex);
 }
@@ -187,7 +186,7 @@ void FindDev::refresh() {
 	});
     g_list_free_full(objects, g_object_unref);
 #endif
-	std::sort(devs.begin(), devs.end(), [](DiskDevPtr const &a, DiskDevPtr const &b) {
+	std::sort(devs.begin(), devs.end(), [](const DiskDev *a, const DiskDev *b) {
 		return a->isIpod < b->isIpod;
 	});
 	setupPopup();
@@ -224,6 +223,7 @@ std::string DiskDev::connect() {
 		return "";
 	}
 #endif
+
 	findd->connected = this;
 	return mnt;
 }

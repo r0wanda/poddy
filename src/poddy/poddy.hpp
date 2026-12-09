@@ -18,7 +18,7 @@ class FindDev;
  */
 class PoddyMain : public PodSettingsMod {
 public:
-	PoddyMain(std::shared_ptr<Poddy> pod);
+	PoddyMain(Poddy *pod);
 	
 	void loadMainMenu();
 private:
@@ -26,22 +26,20 @@ private:
 	ftxui::Component controls;
 
 	ftxui::Component mainMenu;
-	ftxui::MenuEntryOption menuEntryOpt(GpodBasePtr menuItems);
+	ftxui::MenuEntryOption menuEntryOpt(GpodBase *item);
 	void updateInfo();
-	GpodBasePtr currentItem;
+	GpodBase *currentItem;
 
 	ftxui::Component info;
 };
 
-class Poddy : public PodUtil::GetPtr<Poddy> {
+class Poddy {
 public:
-	TuiPtr tui;
-	GpodPtr gpod;
-	std::shared_ptr<FindDev> findd;
-	ModManagerPtr modules;
+	Tui tui;
+	Gpod gpod;
+	FindDev findd;
+	ModManager modules;
 	PodUtil::ErrorQueuePtr errq;
-	Poddy(std::vector<PodModWrapper> mods);
+	Poddy(const std::vector<PodModWrapper> &mods);
 	void findIpod();
 };
-
-typedef std::shared_ptr<Poddy> PoddyPtr;

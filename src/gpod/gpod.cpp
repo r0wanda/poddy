@@ -30,11 +30,11 @@ constexpr std::string GpodBase::typeStr(Type tp) {
 		return "unknown";
 	};
 }
-GpodBase::GpodBase(Type tp, GpodPtr gp): type(tp), name(""), sortName(name), sort({{"Name", { sortName, true }}}), gpod(gp) {
+GpodBase::GpodBase(Type tp, Gpod *gp): type(tp), name(""), sortName(name), sort({{"Name", { sortName, true }}}), gpod(gp) {
 }
-GpodBase::GpodBase(Type tp, std::string nm, GpodPtr gp): type(tp), name(nm), sortName(name), sort({{"Name", { sortName, true }}}), gpod(gp) {
+GpodBase::GpodBase(Type tp, std::string nm, Gpod *gp): type(tp), name(nm), sortName(name), sort({{"Name", { sortName, true }}}), gpod(gp) {
 }
-GpodBase::GpodBase(Type tp, std::string nm, std::string sortNm, GpodPtr gp): type(tp), name(nm), sortName(sortNm), sort({{"Name", { sortName, true }}}), gpod(gp) {
+GpodBase::GpodBase(Type tp, std::string nm, std::string sortNm, Gpod *gp): type(tp), name(nm), sortName(sortNm), sort({{"Name", { sortName, true }}}), gpod(gp) {
 }
 
 std::string GpodBase::display() const {
@@ -73,7 +73,7 @@ GpodTrackPlayData::GpodTrackPlayData(Itdb_Track *tr):
 	_gts(playcount), recentPlaycount(tr->recent_playcount), ts(tr->time_played) {}
 #undef _gts
 
-GpodTrack::GpodTrack(Itdb_Track *tr, GpodPtr gp): GpodBase::GpodBase(GpodBase::Type::Track, tr->title, gp),
+GpodTrack::GpodTrack(Itdb_Track *tr, Gpod *gp): GpodBase::GpodBase(GpodBase::Type::Track, tr->title, gp),
 	playData(tr), trackData(tr), artwork(GpodArtwork::findMake(tr->artwork, gp)) {
 	sort.insert({"Artist", { "", true }});
 	sort.insert({"Album", { "", true, static_cast<int>(trackData.trackN) }});
@@ -91,11 +91,11 @@ GpodTrack::GpodTrack(TagLib::FileRef ref, GpodPtr gp): GpodBase::GpodBase(GpodBa
 		return;
 	}
 }*/
-void GpodTrack::setArtist(GpodArtistPtr ar) {
+void GpodTrack::setArtist(GpodArtist *ar) {
 	artist = ar;
 	sort["Artist"].sortName = album->sortName;
 }
-void GpodTrack::setAlbum(GpodAlbumPtr al) {
+void GpodTrack::setAlbum(GpodAlbum *al) {
 	album = al;
 	sort["Album"].sortName = album->sortName;
 }
@@ -104,16 +104,16 @@ std::string GpodTrack::display() const {
 	return artist->name + " - " + name;
 }
 
-GpodAlbum::GpodAlbum(const std::string &n, const std::string &sortNm, int year, Itdb_Artwork *art, GpodArtistPtr arst, GpodPtr gp):
+GpodAlbum::GpodAlbum(const std::string &n, const std::string &sortNm, int year, Itdb_Artwork *art, GpodArtist *arst, Gpod *gp):
 	GpodBase::GpodBase(GpodBase::Type::Album, n, sortNm, gp), artist(arst), artwork(GpodArtwork::findMake(art, gp)) {
-	artist->addAlbum(getPtr<GpodAlbum>());
+	artist->addAlbum(this);
 	sort.insert({"Artist", { artist->sortName, true }});
 	sort.insert({"Release Date", { std::to_string(year), false }});
 	sort.insert({"Most Played", { "0", false }});
 	sort.insert({"Recently Played", { "0", false }});
 }
 
-void GpodAlbum::addTrack(GpodTrackPtr tr) {
+void GpodAlbum::addTrack(GpodTrack *tr) {
 	tracks.insert(tracks.begin() + std::min(static_cast<unsigned long>(tr->trackData.trackN), tracks.size() - 1), tr);
 
 	// increment most played
@@ -129,14 +129,14 @@ std::string GpodAlbum::display() const {
 	return artist->name + " - " + name;
 }
 
-GpodArtist::GpodArtist(const std::string &n, const std::string &sortNm, GpodPtr gp): GpodBase::GpodBase(GpodBase::Type::Artist, n, sortNm, gp),
-tracks(std::make_shared<GpodSortContainer>(gp)), albums(std::make_shared<GpodSortContainer>(gp)) {
+GpodArtist::GpodArtist(const std::string &n, const std::string &sortNm, Gpod *gp): GpodBase::GpodBase(GpodBase::Type::Artist, n, sortNm, gp),
+tracks(gp), albums(gp) {
 	sort.insert({"Most Played", { "0", false }});
 	sort.insert({"Recently Played", { "0", false }});
 }
 
-void GpodArtist::addTrack(GpodTrackPtr tr) {
-	tracks->addItem(tr);
+void GpodArtist::addTrack(GpodTrack *tr) {
+	tracks.addItem(tr);
 
 	// increment most played
 	int plays = std::stoi(sort.at("Most Played").sortName);
@@ -147,26 +147,26 @@ void GpodArtist::addTrack(GpodTrackPtr tr) {
 	unsigned long ts = std::stoul(sort.at("Recently Played").sortName);
 	if (ts < tr->playData.ts) sort["Recently Played"].sortName = std::to_string(tr->playData.ts);
 }
-void GpodArtist::addAlbum(GpodAlbumPtr al, bool addTracks) {
-	albums->addItem(al);
+void GpodArtist::addAlbum(GpodAlbum *al, bool addTracks) {
+	albums.addItem(al);
 	if (addTracks) {
-		for (GpodTrackPtr tr : al->tracks) {
+		for (GpodTrack *tr : al->tracks) {
 			addTrack(tr);
 		}
 	}
 }
-std::optional<GpodAlbumPtr> GpodArtist::getAlbum(std::string name) {
-	auto al = std::find_if(albums->items.begin(), albums->items.end(), [&name](const std::shared_ptr<GpodBase> &b) -> bool {
+GpodAlbum *GpodArtist::getAlbum(std::string name) {
+	auto al = std::find_if(albums.items.begin(), albums.items.end(), [&name](const GpodBase *b) -> bool {
 		return b->name == name;
 	});
-	return al == albums->items.end() ? std::nullopt : std::optional<GpodAlbumPtr>((*al)->getPtr<GpodAlbum>());
+	return al == albums.items.end() ? nullptr : dynamic_cast<GpodAlbum*>(*al);
 }
 /*std::string GpodArtist::display() const {
 	return name;
 }*/
 void GpodArtist::finalize() {
-	tracks->finalize();
-	albums->finalize();
+	tracks.finalize();
+	albums.finalize();
 }
 
 const GdkPixbuf *ImageView::placeholder = nullptr;
@@ -289,31 +289,32 @@ bool ImgViewCache::operator==(const ImgViewCache &ivc) {
 	return ivc.mode == mode && ivc.w == w && ivc.h == h;
 }
 
-GpodArtwork::GpodArtwork(Itdb_Artwork *art, GpodPtr pod): art(art), gpod(pod) {
+GpodArtwork::GpodArtwork(Itdb_Artwork *art, Gpod *pod): art(art), gpod(pod) {
 	if (art == nullptr) {
 		// TODO make default thumbnail
 	}
-	gpod->photoDB.insert({art, getPtr()});
+	gpod->photoDB.insert({ art, this });
 }
 GpodArtwork::operator GdkPixbuf*() const {
-	return GDK_PIXBUF(itdb_thumb_to_pixbuf_at_size(static_cast<Itdb_Device*>(*gpod.get()), art->thumbnail, 0, 0)); // 0, 0 = dont scale
+	return GDK_PIXBUF(itdb_thumb_to_pixbuf_at_size(static_cast<Itdb_Device*>(*gpod), art->thumbnail, 0, 0)); // 0, 0 = dont scale
 }
 std::shared_ptr<ImageView> GpodArtwork::makeImageView() {
 	GdkPixbuf *pxb = operator GdkPixbuf *();
 	return std::make_shared<ImageView>(pxb);
 }
-std::shared_ptr<GpodArtwork> GpodArtwork::findMake(Itdb_Artwork *art, GpodPtr gpod) {
+GpodArtwork *GpodArtwork::findMake(Itdb_Artwork *art, Gpod *gpod) {
 	try {
 		return gpod->photoDB.at(art);
 	} catch (std::out_of_range&) {
-		return std::make_shared<GpodArtwork>(art, gpod);
+		return new GpodArtwork(art, gpod);
 	}
 }
 
 // gpod sort container
-GpodSortContainer::GpodSortContainer(GpodPtr gp): ascending(true), finalized(false), gpod(gp),
+GpodSortContainer::GpodSortContainer(Gpod *gp): ascending(true), finalized(false), gpod(gp),
 	errq(std::make_shared<PodUtil::ErrorQueue>("sort menu", gpod->errq)) {}
-GpodSortContainer::GpodSortContainer(std::vector<GpodBasePtr> vec, GpodPtr gp): items(vec), finalized(true), gpod(gp),
+
+GpodSortContainer::GpodSortContainer(std::vector<GpodBase*> vec, Gpod *gp): items(vec), finalized(true), gpod(gp),
 	errq(std::make_shared<PodUtil::ErrorQueue>("sort menu", gpod->errq)) {
 	if (items.empty()) return;
 	initSorts();
@@ -322,21 +323,21 @@ void GpodSortContainer::initSorts() {
 	if (items.empty()) return;
 	const GpodSortMap &sortM = items.at(0)->sort;
 	std::transform(sortM.cbegin(), sortM.cend(), std::inserter(sorts, sorts.end()), [](const auto &sortMI) {
-		return std::pair<std::string, std::vector<GpodBasePtr>>{sortMI.first, {}};
+		return std::pair<std::string, std::vector<GpodBase*>>{sortMI.first, {}};
 	});
 }
 
-std::vector<GpodBasePtr> GpodSortContainer::get(const std::string &key) {
+std::vector<GpodBase*> GpodSortContainer::get(const std::string &key) {
 	// if no items
 	if (items.empty()) {
-		return std::vector<GpodBasePtr>();
+		return std::vector<GpodBase*>();
 	}
-	std::vector<GpodBasePtr> curSort;
+	std::vector<GpodBase*> curSort;
 	try {
 		curSort = sorts.at(key);
 	} catch (std::out_of_range&) {
 		errq->error("invalid sort type");
-		return std::vector<GpodBasePtr>();
+		return std::vector<GpodBase*>();
 	}
 
 	// sort if unsorted
@@ -355,21 +356,21 @@ std::vector<GpodBasePtr> GpodSortContainer::get(const std::string &key) {
 	if (ascending) {
 		return sorts.at(key);
 	} else {
-		return std::vector<GpodBasePtr>(curSort.rbegin(), curSort.rend());
+		return std::vector<GpodBase*>(curSort.rbegin(), curSort.rend());
 	}
 }
 
 void GpodSortContainer::sort(std::string key) {
 	sorts.insert({key, items});
-	std::vector<GpodBasePtr> &curSort = sorts.at(key);
+	std::vector<GpodBase*> &curSort = sorts.at(key);
 	// uses GpodSortItem::<
 	std::sort(curSort.begin(), curSort.end());
 }
-void GpodSortContainer::addItem(GpodBasePtr base) {
+void GpodSortContainer::addItem(GpodBase *base) {
 	items.push_back(base);
 	if (!finalized) return;
 	for (auto &p : sorts) {
-		std::vector<GpodBasePtr> &curSort = p.second;
+		std::vector<GpodBase*> &curSort = p.second;
 		auto iter = std::upper_bound(curSort.begin(), curSort.end(), base);
 		curSort.insert(iter, base);
 	}
@@ -390,24 +391,24 @@ GpodSortContainer::~GpodSortContainer() {
 
 // gpod main class
 Gpod::Gpod(const std::string &dbPath):
-tracks(std::make_shared<GpodSortContainer>(getPtr())), artists(std::make_shared<GpodSortContainer>(getPtr())), albums(std::make_shared<GpodSortContainer>(getPtr())),
+tracks(this), artists(this), albums(this), playlists(this),
 path(dbPath) {
 	GError *err = nullptr;
     itdb = itdb_parse(path.c_str(), &err);
 	if (err) errq->error(err);
 }
 
-void Gpod::addTrack(GpodTrackPtr tr) {
-	tracks->addItem(tr);
+void Gpod::addTrack(GpodTrack *tr) {
+	tracks.addItem(tr);
 }
-void Gpod::addArtist(GpodArtistPtr ar) {
+void Gpod::addArtist(GpodArtist *ar) {
 	// TODO: merge artists if duplicate?
 	if (artistMap.contains(ar->name)) errq->error("duplicate artist");
-	artists->addItem(ar);
+	artists.addItem(ar);
 	artistMap[ar->name] = ar;
 }
-void Gpod::addAlbum(GpodAlbumPtr al) {
-	albums->addItem(al);
+void Gpod::addAlbum(GpodAlbum *al) {
+	albums.addItem(al);
 }
 
 void Gpod::process(std::function<void(int)> perCb) {
@@ -417,7 +418,7 @@ void Gpod::process(std::function<void(int)> perCb) {
 	GList *it;
 	for (it = itdb->tracks; it != NULL; it = it->next) {
 		Itdb_Track *tr = static_cast<Itdb_Track*>(it->data);
-		GpodTrackPtr gt = std::make_shared<GpodTrack>(tr, getPtr());
+		GpodTrack *gt = new GpodTrack(tr, this);
 		int year = gt->trackData.year;
 		std::string arName(tr->artist);
 		std::string alName(tr->album);
@@ -426,9 +427,9 @@ void Gpod::process(std::function<void(int)> perCb) {
 		addTrack(gt);
 
 		// find or create artist
-		GpodArtistPtr artist;
+		GpodArtist *artist;
 		if (artistMap.find(arName) == artistMap.end()) {
-			artist = std::make_shared<GpodArtist>(arName, tr->sort_artist, getPtr());
+			artist = new GpodArtist(arName, tr->sort_artist, this);
 			addArtist(artist);
 		} else {
 			artist = artistMap.at(arName);
@@ -437,24 +438,21 @@ void Gpod::process(std::function<void(int)> perCb) {
 		gt->artist = artist;
 
 		// add album to artist, synchronise everything
-		GpodAlbumPtr album;
-		std::optional<GpodAlbumPtr> alOpt = artist->getAlbum(alName);
-		if (alOpt.has_value()) {
-			album = alOpt.value();
-		} else {
-			album = std::make_shared<GpodAlbum>(alName, tr->sort_album, year, tr->artwork, artist->getPtr<GpodArtist>(), getPtr());
+		GpodAlbum *album = artist->getAlbum(alName);
+		if (!album) {
+			album = new GpodAlbum(alName, tr->sort_album, year, tr->artwork, artist, this);
 			addAlbum(album);
 		}
 		album->addTrack(gt);
 		gt->setAlbum(album);
 	}
-	tracks->finalize();
-	artists->finalize();
+	tracks.finalize();
+	artists.finalize();
 	// finalize gpodsortcontainers in artists
-	for (auto &ar : artists->items) {
-		ar->getPtr<GpodArtist>()->finalize();
+	for (GpodBase *b : artists.items) {
+		if (GpodArtist *ar = dynamic_cast<GpodArtist*>(b)) ar->finalize();
 	}
-	albums->finalize();
+	albums.finalize();
 }
 void Gpod::eject() {
 	::eject(path);
@@ -463,4 +461,7 @@ void Gpod::eject() {
 }
 
 Gpod::~Gpod() {
+	for (const auto &p : photoDB) {
+		delete p.second;
+	}
 }

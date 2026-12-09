@@ -8,20 +8,20 @@
 
 using namespace ftxui;
 
-PoddyMain::PoddyMain(PoddyPtr pod): IndepPodMod("iPod", pod) {
+PoddyMain::PoddyMain(Poddy *pod): IndepPodMod("iPod", pod) {
 	loadMainMenu();
 	content = Container::Horizontal({
 		Renderer(controls, [this] {
 			return hbox({ controls->Render(), separator() });
 		}),
-		Renderer(controls, [this] {
+		Renderer(mainMenu, [this] {
 			return hbox({ mainMenu->Render(), separator() });
 		}),
 		info
 	});
 }
 
-MenuEntryOption PoddyMain::menuEntryOpt(GpodBasePtr item) {
+MenuEntryOption PoddyMain::menuEntryOpt(GpodBase *item) {
 	MenuEntryOption option;
 	option.transform = [this, &item](EntryState state) {
 		state.label = (state.active ? "> " : "  ") + state.label;
@@ -61,20 +61,20 @@ void PoddyMain::loadMainMenu() {
 	// menu settings components
 	static Component mainMenuToggle = Toggle(&tabVals, &menuToggleSel);
 	std::vector<Component> menuEnts;
-	GpodSortContainerPtr menuItems;
+	GpodSortContainer *menuItems;
 
 	switch (menuToggleSel) {
 	case 0:
-		menuItems = gpod->albums;
+		menuItems = &gpod->albums;
 		break;
 	case 1:
-		menuItems = gpod->albums;
+		menuItems = &gpod->albums;
 		break;
 	case 2:
-		menuItems = gpod->playlists;
+		menuItems = &gpod->playlists;
 		break;
 	default:
-		menuItems = gpod->tracks;
+		menuItems = &gpod->tracks;
 	}
 
 	// sort menu
@@ -90,8 +90,8 @@ void PoddyMain::loadMainMenu() {
 		});
 	}));
 
-	std::vector<GpodBasePtr> items = menuItems->get(sortKeys.at(menuSortSel));
-	for (GpodBasePtr &base : items) {
+	std::vector<GpodBase*> items = menuItems->get(sortKeys.at(menuSortSel));
+	for (GpodBase *base : items) {
 		menuEnts.push_back(MenuEntry(base->name, menuEntryOpt(base)));
 	}
 	auto menu = Container::Vertical(menuEnts, &menuSel);
@@ -101,14 +101,16 @@ void PoddyMain::loadMainMenu() {
 }
 
 
-Poddy::Poddy(std::vector<PodModWrapper> mods): tui(std::make_shared<Tui>(getPtr())), errq(std::make_shared<PodUtil::ErrorQueue>("", tui->errq)) {
+Poddy::Poddy(const std::vector<PodModWrapper> &mods): tui(this), errq(std::make_shared<PodUtil::ErrorQueue>("", tui.errq)), findd(&tui) {
+	SettingsIface *sif = new SettingsIface(this);
+	modules = ModManager(this, sif)
+	modules.addTab(sif);
 	for (auto &mod : mods) {
-		modules->addTab(mod(getPtr()));
+		modules.addTab(mod(this));
 	}
-	findd = std::make_shared<FindDev>(tui);
 	findIpod();
 }
 
 void Poddy::findIpod() {
-	tui->popup(findd->popup);
+	tui.popup(findd.popup);
 }

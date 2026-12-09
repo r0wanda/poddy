@@ -4,6 +4,7 @@
 #include <memory>
 #include <functional>
 #include <filesystem>
+#include <unordered_set>
 #include <util.hpp>
 #include "podmod.hpp"
 #include <settings.hpp>
@@ -28,34 +29,30 @@ struct PodModWrap {
 typedef PodMod* (*dypodmod_t)(Poddy*);
 typedef void (*dypodmodclose_t)(PodMod*);
 
-class DyPodMod : PodUtil::GetPtr<DyPodMod> {
+class DyPodMod {
 public:
-	DyPodMod(std::string path, std::shared_ptr<Tui> tui);
-	PodModPtr get(std::shared_ptr<Poddy> pod);
-	void free();
-	~DyPodMod();
+	DyPodMod(std::string path, Tui *tui);
+	PodMod *get(Poddy *pod);
+	void *free();
+	virtual ~DyPodMod();
 	PodUtil::ErrorQueuePtr errq;
 private:
 	dypodmod_t init;
 	dypodmodclose_t close;
 	PodMod *rawPtr;
-	PodModPtr sharedPtr;
 	void *handle;
 };
-typedef std::shared_ptr<DyPodMod> DyPodModPtr;
 
-// def. in modmanager.json
-extern const nlohmann::json modmanager;
 typedef std::function<bool(const std::string&, const std::string&)> _PodModComp;
 class ModManager : public PodSettings {
 public:
-	ModManager(std::shared_ptr<Poddy> pod, SettingsIfacePtr siface);
-	void loadExternal(std::string path);
-	void addTab(PodModPtr tab);
-	std::map<std::string, PodModPtr, _PodModComp> tabs;
+	ModManager(Poddy *pod, SettingsIface *siface);
+	void loadExternal(const std::string &path);
+	void addTab(PodMod *tab);
+	std::map<std::string, PodMod*, _PodModComp> tabs;
+	~ModManager();
 private:
 	std::vector<std::string> order;
-	SettingsIfacePtr settings;
-	std::vector<DyPodModPtr> externs;
+	SettingsIface *settings;
+	std::unordered_set<DyPodMod*> externs;
 };
-typedef std::shared_ptr<ModManager> ModManagerPtr;

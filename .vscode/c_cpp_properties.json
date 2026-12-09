@@ -19,8 +19,9 @@
                 "${workspaceFolder}/build/src",
                 "${workspaceFolder}/src/**",
                 "${workspaceFolder}/external/*/src",
-				"${workspaceFolder}/external/*",
-                "${workspaceFolder}/build/src/*"
+                "${workspaceFolder}/external/*",
+                "${workspaceFolder}/build/src/*",
+                "${workspaceFolder}/external/semver/include"
             ],
             "defines": [
                 "IS_LINUX"

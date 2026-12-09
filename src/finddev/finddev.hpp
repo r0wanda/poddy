@@ -20,7 +20,7 @@
 
 class FindDev;
 
-class DiskDev : public PodUtil::GetPtr<DiskDev> {
+class DiskDev {
 public:
 	std::string uuid;
 	std::string path;
@@ -36,13 +36,12 @@ public:
 private:
 	FindDev *findd;
 };
-typedef std::shared_ptr<DiskDev> DiskDevPtr;
 
 class FindDev {
 public:
 	DiskDev *connected = nullptr;
-	std::vector<DiskDevPtr> devs;
-	explicit FindDev(TuiPtr _tui);
+	std::vector<DiskDev*> devs;
+	FindDev(Tui *_tui);
 	void start();
 	void stop();
 	void refresh();
@@ -52,7 +51,7 @@ public:
 	~FindDev();
 	friend class DiskDev;
 private:
-	TuiPtr tui;
+	Tui *tui;
 #ifdef IS_LINUX
 	UDisksClient *client;
 	GDBusObjectManager *manager;
@@ -63,4 +62,3 @@ private:
 	std::jthread notifLoop;
 	void setupPopup();
 };
-typedef std::shared_ptr<FindDev> FindDevPtr;

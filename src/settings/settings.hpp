@@ -32,7 +32,6 @@ protected:
 	void writeConfig();
 	void loadConfig();
 };
-typedef std::shared_ptr<PodSettings> PodSettingsPtr;
 
 /**
  * @brief PodSettings WITH window
@@ -43,7 +42,6 @@ protected:
 	PodSettingsMod();
 	virtual ~PodSettingsMod() = 0;
 };
-typedef std::shared_ptr<PodSettingsMod> PodSettingsModPtr;
 
 /**
  * @brief struct representing module manifest
@@ -67,12 +65,10 @@ public:
 	PodManifestMod(const nlohmann::json &manif);
 	virtual ~PodManifestMod() = 0;
 };
-typedef std::shared_ptr<PodManifestMod> PodManifestModPtr;
 
 // module to edit settings
 class SettingsIface : public PodMod {
 public:
 private:
-	std::vector<PodSettings> insts;
+	std::vector<PodSettings*> insts;
 };
-typedef std::shared_ptr<SettingsIface> SettingsIfacePtr;

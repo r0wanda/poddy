@@ -5,7 +5,7 @@
 #include <util.hpp>
 namespace fs = std::filesystem;
 
-IndepPodMod::IndepPodMod(std::string _name, PoddyPtr pod): name(_name),
+IndepPodMod::IndepPodMod(std::string _name, Poddy *pod): name(_name),
 	errq(std::make_shared<PodUtil::ErrorQueue>(name, pod->errq)), poddy(pod), gpod(poddy->gpod), tui(poddy->tui) {
 	configPath = PodUtil::configDir / name;
 	cachePath = PodUtil::cacheDir / name;

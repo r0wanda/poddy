@@ -9,15 +9,15 @@
 
 using namespace ftxui;
 
-TuiErrorQueue::TuiErrorQueue(std::shared_ptr<Tui> tuiPtr): ErrorQueue::ErrorQueue("poddy"), tui(tuiPtr) {}
+TuiErrorQueue::TuiErrorQueue(Tui *tuiPtr): ErrorQueue::ErrorQueue("poddy"), tui(tuiPtr) {}
 void TuiErrorQueue::error(PodUtil::ErrQ err) {
 	if (!err.errq) err.errq = getPtr();
 	tui->dispError(err);
 }
 
-Tui::Tui(std::shared_ptr<Poddy> pod): app(nullptr), tabsC(), errq(std::make_shared<TuiErrorQueue>(getPtr())), poddy(pod), curTab(0) {
+Tui::Tui(Poddy *pod): app(nullptr), tabsC(), errq(std::make_shared<TuiErrorQueue>(this)), poddy(pod), curTab(0) {
 	tabNames.clear();
-	for (auto const &[name, mod] : poddy->modules->tabs) {
+	for (auto const &[name, mod] : poddy->modules.tabs) {
 		tabsC.push_back(mod->content);
 		tabNames.push_back(name);
 	}
@@ -60,13 +60,14 @@ void Tui::dispError(PodUtil::ErrQ err) {
 		text(std::string("press anything to ") + (err.fatal ? "exit" : "dismiss"))
 	}) | size(HEIGHT, GREATER_THAN, 5) | size(WIDTH, GREATER_THAN, err.msg.size() + 2) | border | center);
 	app->Print();
+	// TODO: wait for input
 	if (err.fatal) exit(1);
 }
 
-PodModPtr Tui::getCurTab() {
+PodMod *Tui::getCurTab() {
 	try {
-		return poddy->modules->tabs.at(tabNames.at(curTab));
+		return poddy->modules.tabs.at(tabNames.at(curTab));
 	} catch (...) {
-		return PodModPtr();
+		return nullptr;
 	}
 }

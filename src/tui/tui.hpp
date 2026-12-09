@@ -11,40 +11,37 @@ class Poddy;
 
 class TuiErrorQueue : public PodUtil::ErrorQueue {
 public:
-	TuiErrorQueue(std::shared_ptr<Tui> tuiPtr);
+	TuiErrorQueue(Tui *tuiPtr);
 	void error(PodUtil::ErrQ err) override;
 private:
-	std::shared_ptr<Tui> tui;
+	Tui *tui;
 };
 
 class ProgressBar {
 public:
 
 };
-typedef std::shared_ptr<ProgressBar> ProgressBarPtr;
 
 /**
  * extensible tui framework to manage and displat modules
  */
-class Tui : PodUtil::GetPtr<Tui> {
+class Tui {
 public:
 	ftxui::App *app;
 	ftxui::Component renderer;
 	ftxui::Component container;
 	ftxui::Components tabsC;
-	std::vector<ProgressBarPtr> prog;
-	Tui(std::shared_ptr<Poddy> pod);
+	std::vector<ProgressBar*> prog;
+	Tui(Poddy *pod);
 	void popup(ftxui::Component pop);
 	void dispError(PodUtil::ErrQ err);
-	std::shared_ptr<PodMod> getCurTab();
+	PodMod *getCurTab();
 	PodUtil::ErrorQueuePtr errq;
 private:
-	ProgressBarPtr totalProg;
-	std::shared_ptr<Poddy> poddy;
+	ProgressBar totalProg;
+	Poddy *poddy;
 	int curTab;
 	std::vector<std::string> tabNames;
 	ftxui::Component tabmenu;
 	ftxui::Component toggle;
 };
-
-typedef std::shared_ptr<Tui> TuiPtr;
