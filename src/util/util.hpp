@@ -4,7 +4,10 @@
 #include <string>
 #include <vector>
 #include <glib.h>
+#include <functional>
 #include <filesystem>
+#include <ftxui/component/component.hpp>
+#include <ftxui/dom/elements.hpp>
 
 namespace PodUtil {
 	bool startConfig();
@@ -60,4 +63,12 @@ namespace PodUtil {
 		const std::regex url{"[-a-zA-Z0-9@:%._\\+~#=]{1,256}\\.[a-zA-Z0-9()]{1,6}\\b([-a-zA-Z0-9()@:%_\\+.~#?&//=]*)"};
 		const std::regex httpUrl{"https?:\\/\\/(www\\.)?[-a-zA-Z0-9@:%._\\+~#=]{1,256}\\.[a-zA-Z0-9()]{1,6}\\b([-a-zA-Z0-9()@:%_\\+.~#?&//=]*)"};
 	};
+	/**
+	 * @brief renderer that handles child being modified
+	 * 
+	 * @param child 
+	 * @param render 
+	 * @return ftxui::Component 
+	 */
+	ftxui::Component DynamicRenderer(ftxui::Component *child, std::function<ftxui::Element()> render);
 };

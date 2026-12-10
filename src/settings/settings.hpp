@@ -69,6 +69,7 @@ public:
 // module to edit settings
 class SettingsIface : public PodMod {
 public:
+	SettingsIface(Poddy *pod);
 private:
 	std::vector<PodSettings*> insts;
 };

@@ -56,3 +56,7 @@ PodManifestT::PodManifestT(const nlohmann::json &manif) {
 
 PodManifestMod::PodManifestMod(const nlohmann::json &manif): manifest(manif) {}
 PodManifestMod::~PodManifestMod() {}
+
+SettingsIface::SettingsIface(Poddy *pod): IndepPodMod::IndepPodMod("settings", pod) {
+
+}

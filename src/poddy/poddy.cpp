@@ -4,7 +4,6 @@
 #include <string>
 #include <ftxui/component/component.hpp>
 #include <ftxui/dom/elements.hpp>
-#include <finddev.hpp>
 
 using namespace ftxui;
 
@@ -101,16 +100,23 @@ void PoddyMain::loadMainMenu() {
 }
 
 
-Poddy::Poddy(const std::vector<PodModWrapper> &mods): tui(this), errq(std::make_shared<PodUtil::ErrorQueue>("", tui.errq)), findd(&tui) {
-	SettingsIface *sif = new SettingsIface(this);
-	modules = ModManager(this, sif)
-	modules.addTab(sif);
-	for (auto &mod : mods) {
+
+Poddy::Poddy(const std::vector<PodModWrapper> &mods): tui(this), errq(std::make_shared<PodUtil::ErrorQueue>("", tui.errq)),
+	findd(&tui), gpod(nullptr),
+	settings(new SettingsIface(this)), modules(this, settings) { // settings free is handled by modmanager
+
+	findIpod();
+	gpod = new Gpod(findd.path);
+	// init
+	for (const PodModWrapper &mod : mods) {
 		modules.addTab(mod(this));
 	}
-	findIpod();
 }
 
 void Poddy::findIpod() {
 	tui.popup(findd.popup);
+}
+
+Poddy::~Poddy() {
+	delete gpod;
 }

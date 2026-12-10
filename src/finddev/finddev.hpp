@@ -46,6 +46,7 @@ public:
 	void stop();
 	void refresh();
 
+	std::string path;
 	ftxui::Component popup;
 	PodUtil::ErrorQueuePtr errq;
 	~FindDev();

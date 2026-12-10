@@ -6,7 +6,7 @@
 namespace fs = std::filesystem;
 
 IndepPodMod::IndepPodMod(std::string _name, Poddy *pod): name(_name),
-	errq(std::make_shared<PodUtil::ErrorQueue>(name, pod->errq)), poddy(pod), gpod(poddy->gpod), tui(poddy->tui) {
+	errq(std::make_shared<PodUtil::ErrorQueue>(name, pod->errq)), poddy(pod), gpod(poddy->gpod), tui(&poddy->tui) {
 	configPath = PodUtil::configDir / name;
 	cachePath = PodUtil::cacheDir / name;
 	if (!fs::exists(configPath)) fs::create_directory(configPath);

@@ -32,7 +32,9 @@ public:
 	ftxui::Component container;
 	ftxui::Components tabsC;
 	std::vector<ProgressBar*> prog;
+	
 	Tui(Poddy *pod);
+	void refreshTabs();
 	void popup(ftxui::Component pop);
 	void dispError(PodUtil::ErrQ err);
 	PodMod *getCurTab();

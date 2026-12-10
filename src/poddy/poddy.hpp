@@ -4,13 +4,13 @@
 #include <util.hpp>
 #include <gpod.hpp>
 #include <podmod.hpp>
+#include <finddev.hpp>
 #include <manager.hpp>
 #include <settings.hpp>
 #include <ftxui/component/component.hpp>
 #include <ftxui/dom/elements.hpp>
 
 class Poddy;
-class FindDev;
 
 /**
  * @brief ipod interface window
@@ -36,10 +36,13 @@ private:
 class Poddy {
 public:
 	Tui tui;
-	Gpod gpod;
+	Gpod *gpod;
 	FindDev findd;
+	SettingsIface *settings;
 	ModManager modules;
 	PodUtil::ErrorQueuePtr errq;
 	Poddy(const std::vector<PodModWrapper> &mods);
 	void findIpod();
+
+	~Poddy();
 };

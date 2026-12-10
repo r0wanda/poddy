@@ -18,13 +18,13 @@ PodMod *DyPodMod::get(Poddy *pod) {
 	if (rawPtr) return rawPtr;
 	if (!handle) return nullptr;
 
-	init = static_cast<dypodmod_t>(dlsym(handle, "create_object"));
+	init = reinterpret_cast<dypodmod_t>(dlsym(handle, "create_object"));
 	char *err = dlerror();
 	if (err) {
 		errq->error(err);
 		return nullptr;
 	}
-	close = static_cast<dypodmodclose_t>(dlsym(handle, "free_object"));
+	close = reinterpret_cast<dypodmodclose_t>(dlsym(handle, "free_object"));
 	err = dlerror();
 	if (err) {
 		errq->error(err);
@@ -37,7 +37,7 @@ PodMod *DyPodMod::get(Poddy *pod) {
 }
 
 void *DyPodMod::free() {
-	if (!rawPtr) return;
+	if (!rawPtr) return nullptr;
 	close(rawPtr);
 	init = nullptr;
 	close = nullptr;
@@ -56,6 +56,7 @@ ModManager::ModManager(Poddy *pod, SettingsIface *siface): IndepPodMod::IndepPod
 		// sort tabs by preset order
 		return std::find(order.begin(), order.end(), a) < std::find(order.begin(), order.end(), b);
 	});
+	addTab(siface);
 }
 
 void ModManager::addTab(PodMod *tab) {
@@ -75,6 +76,7 @@ void ModManager::addTab(PodMod *tab) {
 	// order determines map sort
 	order.insert(orderIt, tab->name);
 	tabs.insert({ tab->name, tab });
+	tui->refreshTabs();
 }
 
 void ModManager::loadExternal(const std::string &path) {

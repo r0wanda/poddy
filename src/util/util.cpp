@@ -153,3 +153,20 @@ void ErrorQueue::setParent(std::shared_ptr<ErrorQueue> errq) {
 	}
 }
 
+ftxui::Component PodUtil::DynamicRenderer(ftxui::Component *child, std::function<ftxui::Element()> render) {
+	class Impl : public ftxui::ComponentBase {
+	public:
+		explicit Impl(ftxui::Component *child, std::function<ftxui::Element()> render)
+			: render_(std::move(render)), child_(std::move(child)) {}
+		ftxui::Element OnRender() override {
+			DetachAllChildren();
+			Add(*child_);
+			return render_();
+		}
+    	std::function<ftxui::Element()> render_;
+		ftxui::Component *child_;
+	};
+
+	return ftxui::Make<Impl>(std::move(child), std::move(render));
+}
+

@@ -67,7 +67,7 @@ static void notifWorker(std::stop_token tok, FindDev *findd) {
 	g_main_context_unref(ctx);
 }
 
-FindDev::FindDev(Tui *_tui): tui(_tui), menuSel(0) {
+FindDev::FindDev(Tui *_tui): tui(_tui), menuSel(0), path("") {
 #ifdef IS_LINUX
 	GError *err = nullptr;
     client = udisks_client_new_sync(nullptr, &err);
@@ -84,20 +84,22 @@ FindDev::FindDev(Tui *_tui): tui(_tui), menuSel(0) {
 
 	using namespace ftxui;
 	
-	popup = Renderer(menu, [&] {
+	popup = PodUtil::DynamicRenderer(&menu, [this] {
 		return vbox({
 			hbox({text(devs[menuSel]->name) | bold}),
 			menu->Render() | frame | size(HEIGHT, LESS_THAN, 10)
 		});
 	});
 
-	popup |= CatchEvent([&](Event ev) {
+	popup |= CatchEvent([this](Event ev) {
 		if (ev == Event::Return) {
-			std::string msg = "Connecting to " + devs[menuSel]->name;
+			std::string msg = "connecting to " + devs[menuSel]->name;
 			Render(*tui->app, text(msg) | size(HEIGHT, EQUAL, 5) | size(WIDTH, EQUAL, msg.size() + 2) | border);
 			tui->app->Print();
-			devs[menuSel]->connect();
-			tui->app->ExitLoopClosure()();
+			if (!devs[menuSel]->connect().empty()) tui->app->ExitLoopClosure()();
+			return true;
+		} else if (ev == Event::r) {
+			refresh();
 			return true;
 		}
 		return false;
@@ -106,19 +108,19 @@ FindDev::FindDev(Tui *_tui): tui(_tui), menuSel(0) {
 
 void FindDev::setupPopup() {
 	menuSel = std::min(menuSel, (int)devs.size() - 1);
-	static const std::vector<std::string> icons{"✓", "?", "✕"};
+	static constexpr std::array<std::string, 3> icons{"✓", "?", "✕"};
 	using namespace ftxui;
 	Components ents;
 	for (const DiskDev *dd : devs) {
 		MenuEntryOption opt;
-		opt.transform = [&dd](EntryState st) {
+		opt.transform = [dd](EntryState st) {
 			st.label = (st.active ? "> " : "  ") + st.label;
 			Element e = text(st.label);
 			switch (dd->isIpod) {
 			case 0:
 				e = hbox({
 					e, text(" "),
-					text(icons[0]) | (st.focused ? bgcolor(Color::Green) : color(Color::Green))
+					text(icons[0]) | color(Color::Green)
 				});
 				break;
 			case 1:
@@ -225,6 +227,7 @@ std::string DiskDev::connect() {
 #endif
 
 	findd->connected = this;
+	findd->path = mnt;
 	return mnt;
 }
 

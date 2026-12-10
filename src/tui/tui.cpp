@@ -16,11 +16,6 @@ void TuiErrorQueue::error(PodUtil::ErrQ err) {
 }
 
 Tui::Tui(Poddy *pod): app(nullptr), tabsC(), errq(std::make_shared<TuiErrorQueue>(this)), poddy(pod), curTab(0) {
-	tabNames.clear();
-	for (auto const &[name, mod] : poddy->modules.tabs) {
-		tabsC.push_back(mod->content);
-		tabNames.push_back(name);
-	}
 	tabmenu = Container::Tab(tabsC, &curTab);
 	toggle = Toggle(tabNames, &curTab);
 	
@@ -37,6 +32,13 @@ Tui::Tui(Poddy *pod): app(nullptr), tabsC(), errq(std::make_shared<TuiErrorQueue
 	});
 	app = new App(App::FullscreenAlternateScreen());
   	//app->Loop(renderer);
+}
+void Tui::refreshTabs() {
+	tabNames.clear();
+	for (const auto &[name, mod] : poddy->modules.tabs) {
+		tabsC.push_back(mod->content);
+		tabNames.push_back(name);
+	}
 }
 void Tui::popup(ftxui::Component pop) {
 	auto renderer = Renderer(pop, [&] {
